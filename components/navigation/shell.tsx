@@ -1,0 +1,201 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import {
+  Activity,
+  Bell,
+  BookCopy,
+  BookOpen,
+  Building2,
+  Calculator,
+  CalendarDays,
+  ChartNoAxesCombined,
+  ChevronRight,
+  ChevronsLeft,
+  ClipboardCheck,
+  ClipboardList,
+  FileChartColumn,
+  Flag,
+  FolderArchive,
+  GraduationCap,
+  Home,
+  Layers3,
+  LayoutDashboard,
+  ListChecks,
+  Menu,
+  Megaphone,
+  PanelLeftOpen,
+  Settings,
+  Shield,
+  SlidersHorizontal,
+  UserRound,
+  UsersRound,
+  X,
+} from "lucide-react";
+import { MarkLogo } from "@/components/ui/logo";
+import { Theme, Logout } from "./actions";
+import type { Actor } from "@/types/session";
+import { useResource } from "@/lib/client";
+const student = [
+  ["dashboard", "Overview", LayoutDashboard],
+  ["marks", "My marks", ClipboardList],
+  ["semesters", "Semesters", Layers3],
+  ["analytics", "Performance analytics", Activity],
+  ["results", "SGPA and CGPA", GraduationCap],
+  ["backlogs", "Backlogs", Flag],
+  ["calculator", "Target calculator", Calculator],
+  ["announcements", "Announcements", Megaphone],
+  ["profile", "Profile", UserRound],
+  ["settings", "Settings", Settings],
+] as const;
+const admin = [
+  ["dashboard", "Dashboard", LayoutDashboard],
+  ["students", "Students", UsersRound],
+  ["classes", "Classes and batches", Building2],
+  ["departments", "Departments", BookCopy],
+  ["semesters", "Semesters", Layers3],
+  ["subjects", "Subjects", BookOpen],
+  ["examinations", "Examinations", CalendarDays],
+  ["marks", "Marks management", ClipboardList],
+  ["verification", "Verification requests", ClipboardCheck],
+  ["analytics", "Analytics", ChartNoAxesCombined],
+  ["announcements", "Announcements", Megaphone],
+  ["reports", "Reports", FileChartColumn],
+  ["audit-logs", "Activity logs", ListChecks],
+  ["schemes", "Academic settings", SlidersHorizontal],
+  ["settings", "System settings", Settings],
+] as const;
+export function Shell({
+  actor,
+  branding,
+  children,
+}: {
+  actor: Actor;
+  branding: { appName: string; institutionName: string; logo: string };
+  children: React.ReactNode;
+}) {
+  const path = usePathname(),
+    isAdmin = actor.role === "ADMIN",
+    base = isAdmin ? "/admin/" : "/student/",
+    links = isAdmin ? admin : student;
+  const [collapsed, setCollapsed] = useState(false),
+    [open, setOpen] = useState(false);
+  const title = links.find(([url]) => path === base + url)?.[1] ?? "Notifications";
+  const { data, refresh } = useResource<{ unread: number }>(
+    isAdmin ? null : "/api/student/notifications?limit=1",
+  );
+  useEffect(() => {
+    window.addEventListener("notices-read", refresh);
+    return () => window.removeEventListener("notices-read", refresh);
+  }, [refresh]);
+  return (
+    <div className={`app-shell ${collapsed ? "collapsed" : ""} ${open ? "drawer-open" : ""}`}>
+      <a href="#main" className="skip">
+        Skip to content
+      </a>
+      {open && <button className="drawer-overlay" aria-label="Close menu" onClick={() => setOpen(false)} />}
+      <aside className="sidebar">
+        <Link href={base + "dashboard"} className="logo" onClick={() => setOpen(false)}>
+          {branding.logo ? (
+            <span className="custom-logo" style={{ backgroundImage: `url("${branding.logo}")` }} />
+          ) : (
+            <MarkLogo />
+          )}
+          <span>{branding.appName}</span>
+        </Link>
+        <button className="mobile-close icon-btn" aria-label="Close menu" onClick={() => setOpen(false)}>
+          <X size={18} />
+        </button>
+        <div className="side-caption">{isAdmin ? "ADMINISTRATION" : "WORKSPACE"}</div>
+        <nav aria-label="Workspace navigation">
+          {links.map(([url, label, Icon]) => (
+            <Link
+              title={label}
+              key={url}
+              aria-current={path === base + url ? "page" : undefined}
+              className={`nav-link ${path === base + url ? "active" : ""}`}
+              href={base + url}
+              onClick={() => setOpen(false)}
+            >
+              <Icon size={17} />
+              <span>{label}</span>
+            </Link>
+          ))}
+        </nav>
+        <div className="side-end">
+          <Logout />
+          <button
+            className="nav-link collapse"
+            onClick={() => setCollapsed(!collapsed)}
+            aria-label="Toggle sidebar"
+          >
+            {collapsed ? <PanelLeftOpen size={17} /> : <ChevronsLeft size={17} />}
+            <span>Collapse sidebar</span>
+          </button>
+        </div>
+      </aside>
+      <div className="workspace">
+        <header className="topbar">
+          <div className="breadcrumb">
+            <button
+              className="mobile-menu icon-btn"
+              onClick={() => setOpen(true)}
+              aria-label="Open navigation"
+            >
+              <Menu size={19} />
+            </button>
+            <Home size={15} />
+            <ChevronRight size={12} />
+            <span>{isAdmin ? "Administration" : "Workspace"}</span>
+            <ChevronRight size={12} />
+            <strong>{title}</strong>
+          </div>
+          <div className="top-actions">
+            <Theme />
+            {!isAdmin && (
+              <Link
+                className="icon-btn notice-count"
+                aria-label={`Notifications: ${data?.unread ?? 0} unread`}
+                href="/student/notifications"
+              >
+                <Bell size={17} />
+                {!!data?.unread && <i>{data.unread}</i>}
+              </Link>
+            )}
+            <span className="avatar" title={actor.fullName}>
+              {actor.fullName
+                .split(" ")
+                .slice(0, 2)
+                .map((n) => n[0])
+                .join("")}
+            </span>
+          </div>
+        </header>
+        <main id="main" className="content" key={path}>
+          {children}
+        </main>
+        <footer className="workspace-foot">
+          <span>
+            {branding.institutionName} <b>/</b> {branding.appName}
+          </span>
+          <Link href="/privacy">
+            <Shield size={13} /> Privacy
+          </Link>
+        </footer>
+      </div>
+      <nav className="bottom-nav" aria-label="Mobile navigation">
+        {links.slice(0, 3).map(([url, label, Icon]) => (
+          <Link className={path === base + url ? "active" : ""} href={base + url} key={url}>
+            <Icon size={18} />
+            {label}
+          </Link>
+        ))}
+        <button onClick={() => setOpen(!open)}>
+          <FolderArchive size={18} />
+          More
+        </button>
+      </nav>
+    </div>
+  );
+}

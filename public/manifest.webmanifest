@@ -1,0 +1,10 @@
+{
+  "id": "/", "name": "SemTrack · Academic workspace", "short_name": "SemTrack",
+  "description": "Private semester marks and academic progress.",
+  "start_url": "/", "scope": "/", "display": "standalone", "lang": "en-IN",
+  "background_color": "#0b1016", "theme_color": "#0c1117",
+  "icons": [
+    {"src":"/icons/app-192.png","sizes":"192x192","type":"image/png","purpose":"any maskable"},
+    {"src":"/icons/app-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}
+  ]
+}
