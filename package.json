@@ -9,6 +9,7 @@
     "start": "npm run bootstrap:admin && node scripts/start.mjs",
     "start:render": "npm start",
     "bootstrap:admin": "tsx scripts/bootstrap-admin.ts",
+    "import:cohort": "tsx scripts/import-cohort.ts",
     "seed:demo": "tsx scripts/seed-demo.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",

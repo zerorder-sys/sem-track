@@ -89,7 +89,9 @@ export async function adminDashboard(actor: Actor, f: Filters) {
     filtered
       ? Promise.resolve(new Set(data.courses.map((c) => c.subjectId)).size)
       : Subject.countDocuments({ isActive: true }),
-    AuditLog.find({ actorId: { $in: await User.distinct("_id", { role: "ADMIN" }) } })
+    AuditLog.find({
+      actorId: { $in: await User.distinct("_id", { role: { $in: ["ADMIN", "MANAGER"] } }) },
+    })
       .select("action entityType createdAt")
       .sort("-createdAt")
       .limit(5)

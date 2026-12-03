@@ -1,27 +1,71 @@
 "use client";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { signIn, signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Eye, EyeOff, KeyRound, LoaderCircle } from "lucide-react";
+import { ArrowRight, KeyRound, LoaderCircle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PasswordField } from "@/components/ui/password-field";
 import { api, message } from "@/lib/client";
 import { password } from "@/lib/validation";
 const loginSchema = z.object({
   username: z.string().trim().min(1, "Enter your username"),
   password: z.string().min(1, "Enter your password"),
   accessCode: z.string().optional(),
+  captchaAnswer: z.string().trim().regex(/^\d{1,3}$/, "Enter the number shown"),
 });
+type Challenge = { question: string; token: string };
+const unavailable = "Verification is unavailable. Request a new question and try again.";
+async function requestCaptcha(signal?: AbortSignal): Promise<Challenge> {
+  const response = await fetch("/api/auth/captcha", { cache: "no-store", signal }),
+    payload = (await response.json()) as {
+      success?: boolean;
+      data?: { challenge?: string; token?: string };
+    };
+  if (!response.ok || !payload.success || !payload.data?.challenge || !payload.data.token)
+    throw new Error("Captcha unavailable");
+  return { question: payload.data.challenge, token: payload.data.token };
+}
 export function LoginForm() {
   const router = useRouter();
-  const [visible, setVisible] = useState(false),
-    [code, setCode] = useState(false),
-    [error, setError] = useState("");
+  const [code, setCode] = useState(false),
+    [error, setError] = useState(""),
+    [captcha, setCaptcha] = useState<Challenge | null>(null),
+    [captchaError, setCaptchaError] = useState(""),
+    [captchaLoading, setCaptchaLoading] = useState(true);
+  const loadCaptcha = useCallback(async () => {
+    setCaptchaLoading(true);
+    setCaptchaError("");
+    try {
+      setCaptcha(await requestCaptcha());
+    } catch {
+      setCaptcha(null);
+      setCaptchaError(unavailable);
+    } finally {
+      setCaptchaLoading(false);
+    }
+  }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    requestCaptcha(controller.signal).then(
+      (challenge) => {
+        setCaptcha(challenge);
+        setCaptchaLoading(false);
+      },
+      () => {
+        setCaptcha(null);
+        setCaptchaError(unavailable);
+        setCaptchaLoading(false);
+      },
+    );
+    return () => controller.abort();
+  }, []);
   const {
     register,
     handleSubmit,
+    resetField,
     formState: { errors, isSubmitting },
   } = useForm<z.infer<typeof loginSchema>>({ resolver: zodResolver(loginSchema) });
   return (
@@ -29,16 +73,31 @@ export function LoginForm() {
       className="stack"
       onSubmit={handleSubmit(async (data) => {
         setError("");
+        if (!captcha) {
+          setError(unavailable);
+          return;
+        }
         try {
-          const result = await signIn("credentials", { ...data, redirect: false, callbackUrl: "/" });
-          if (!result?.ok || result.error)
-            setError("Sign-in unsuccessful. Check your credentials and access code, or try again later.");
-          else {
+          const result = await signIn("credentials", {
+            ...data,
+            captchaToken: captcha.token,
+            redirect: false,
+            callbackUrl: "/",
+          });
+          if (!result?.ok || result.error) {
+            setError(
+              "Sign-in unsuccessful. Check your credentials, verification answer and access code, or try again later.",
+            );
+            resetField("captchaAnswer");
+            await loadCaptcha();
+          } else {
             router.replace("/");
             router.refresh();
           }
         } catch {
           setError("Unable to reach the sign-in service. Please try again.");
+          resetField("captchaAnswer");
+          await loadCaptcha();
         }
       })}
     >
@@ -47,42 +106,63 @@ export function LoginForm() {
         <input autoComplete="username" placeholder="Enter your username" {...register("username")} />
         {errors.username && <small>{errors.username.message}</small>}
       </label>
+      <PasswordField
+        label="Password"
+        autoComplete="current-password"
+        placeholder="Enter your password"
+        error={errors.password?.message}
+        {...register("password")}
+      />
       <label>
-        Password
-        <span className="input-action">
-          <input
-            type={visible ? "text" : "password"}
-            autoComplete="current-password"
-            placeholder="Enter your password"
-            {...register("password")}
-          />
-          <button
-            type="button"
-            aria-label={visible ? "Hide password" : "Show password"}
-            onClick={() => setVisible(!visible)}
-          >
-            {visible ? <EyeOff size={17} /> : <Eye size={17} />}
-          </button>
+        Verification check
+        <span data-testid="captcha-question" aria-live="polite">
+          {captchaLoading ? "Loading…" : (captcha?.question ?? "Unavailable")}
         </span>
-        {errors.password && <small>{errors.password.message}</small>}
+        <input
+          aria-label="Verification answer"
+          autoComplete="off"
+          inputMode="numeric"
+          pattern="[0-9]*"
+          placeholder="Enter the answer"
+          {...register("captchaAnswer")}
+        />
+        {errors.captchaAnswer && <small>{errors.captchaAnswer.message}</small>}
       </label>
+      <button
+        className="link-btn start"
+        type="button"
+        onClick={() => {
+          resetField("captchaAnswer");
+          void loadCaptcha();
+        }}
+        disabled={captchaLoading}
+      >
+        <RefreshCw size={14} className={captchaLoading ? "spin" : undefined} />
+        New question
+      </button>
+      {captchaError && (
+        <p role="alert" className="error">
+          {captchaError}
+        </p>
+      )}
       <button className="link-btn start" type="button" onClick={() => setCode(!code)} aria-expanded={code}>
         <KeyRound size={14} />
         {code ? "Hide class access code" : "Have a class access code?"}
       </button>
       {code && (
-        <label>
-          Personal class access code
-          <input type="password" autoComplete="off" {...register("accessCode")} />
-          <small>Required while using a shared class password.</small>
-        </label>
+        <PasswordField
+          label="Personal class access code"
+          autoComplete="off"
+          hint="Required while using a shared class password."
+          {...register("accessCode")}
+        />
       )}
       {error && (
         <p role="alert" className="error">
           {error}
         </p>
       )}
-      <Button type="submit" disabled={isSubmitting}>
+      <Button type="submit" disabled={isSubmitting || captchaLoading || !captcha}>
         {isSubmitting ? <LoaderCircle className="spin" size={17} /> : null}Sign in <ArrowRight size={16} />
       </Button>
     </form>
@@ -91,8 +171,10 @@ export function LoginForm() {
 const changeSchema = z
   .object({ currentPassword: z.string().min(1), newPassword: password, confirm: z.string() })
   .refine((v) => v.newPassword === v.confirm, { path: ["confirm"], message: "Passwords do not match" });
-export function PasswordForm() {
+export function PasswordForm({ canSkip = false }: { canSkip?: boolean }) {
+  const router = useRouter();
   const [error, setError] = useState(""),
+    [skipping, setSkipping] = useState(false),
     {
       register,
       handleSubmit,
@@ -102,6 +184,7 @@ export function PasswordForm() {
     <form
       className="stack"
       onSubmit={handleSubmit(async ({ currentPassword, newPassword }) => {
+        if (skipping) return;
         setError("");
         try {
           await api("/api/auth/change-password", "POST", { currentPassword, newPassword });
@@ -112,11 +195,13 @@ export function PasswordForm() {
       })}
     >
       {(["currentPassword", "newPassword", "confirm"] as const).map((k, i) => (
-        <label key={k}>
-          {["Current password", "New password", "Confirm new password"][i]}
-          <input type="password" autoComplete={i ? "new-password" : "current-password"} {...register(k)} />
-          {errors[k] && <small className="error">{errors[k].message}</small>}
-        </label>
+        <PasswordField
+          key={k}
+          label={["Current password", "New password", "Confirm new password"][i]}
+          autoComplete={i ? "new-password" : "current-password"}
+          error={errors[k]?.message}
+          {...register(k)}
+        />
       ))}
       <small>Use at least 12 characters. Changing your password signs you out on all devices.</small>
       {error && (
@@ -124,9 +209,30 @@ export function PasswordForm() {
           {error}
         </p>
       )}
-      <Button type="submit" disabled={isSubmitting}>
+      <Button type="submit" disabled={isSubmitting || skipping}>
         Change password
       </Button>
+      {canSkip && (
+        <Button
+          variant="secondary"
+          disabled={isSubmitting || skipping}
+          onClick={async () => {
+            setError("");
+            setSkipping(true);
+            try {
+              await api("/api/auth/skip-password-change", "POST", { skip: true });
+              router.replace("/");
+              router.refresh();
+            } catch (e) {
+              setError(message(e));
+              setSkipping(false);
+            }
+          }}
+        >
+          {skipping && <LoaderCircle className="spin" size={17} aria-hidden="true" />}
+          Skip for now
+        </Button>
+      )}
     </form>
   );
 }

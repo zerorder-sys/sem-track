@@ -6,7 +6,8 @@ import { bootstrap } from "@/services/bootstrap";
 import { liveActor } from "@/lib/auth";
 import { exampleAssessment, exampleScheme } from "@/lib/example-scheme";
 import { saveCatalog, assign } from "@/services/catalog";
-import { createStudent } from "@/services/accounts";
+import { createStudent, skipPasswordChange } from "@/services/accounts";
+import { hashPassword } from "@/lib/security";
 import { User } from "@/models";
 import { fixturePassword } from "./credentials";
 
@@ -70,7 +71,7 @@ async function main() {
     }),
   );
   await assign(admin, { classId, semesterId, subjectId });
-  const student = await createStudent(admin, {
+  await createStudent(admin, {
     username: "fixture.student",
     fullName: "Fictional Student",
     rollNumber: "001",
@@ -80,7 +81,28 @@ async function main() {
     currentSemesterId: semesterId,
     initialPassword: fixturePassword("student"),
   });
-  await User.updateOne({ _id: student._id }, { mustChangePassword: false });
+  await User.create({
+    username: "qa.admin",
+    fullName: "QA Administrator",
+    role: "ADMIN",
+    passwordHash: await hashPassword(fixturePassword("qa.admin")),
+    mustChangePassword: false,
+  });
+  for (const name of ["browse", "workflow", "preferences", "shared"]) {
+    const created = await createStudent(admin, {
+      username: `qa.${name}`,
+      fullName: `QA ${name}`,
+      rollNumber: `QA-${name}`,
+      departmentId,
+      batchId,
+      classId,
+      currentSemesterId: semesterId,
+      initialPassword: fixturePassword(`qa.${name}`),
+    });
+    await skipPasswordChange((await liveActor(created._id, 1))!);
+    if (name === "shared")
+      await User.updateOne({ _id: created._id }, { sharedCredential: true, suggestPasswordChange: true });
+  }
   await mongoose.disconnect();
   const npm = process.env.npm_execpath;
   if (!npm) throw Error("Run the browser suite with npm run test:e2e");

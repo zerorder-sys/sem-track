@@ -46,7 +46,8 @@ export function Stats({ items }: { items: [string, number | string | null, strin
     <div className="stats">
       {items.map(([name, value, hint], i) => (
         <motion.div
-          className="stat"
+          className="stat glass-regular"
+          data-glass="interactive"
           key={name}
           initial={reduced ? false : { opacity: 0.4, y: 5 }}
           animate={{ opacity: 1, y: 0 }}

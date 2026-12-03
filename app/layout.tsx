@@ -2,6 +2,10 @@ import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/inter/wght.css";
 import "./globals.css";
 import { Providers } from "@/components/pwa";
+import { LiquidGlass } from "@/components/ui/liquid-glass";
+import { GlassLight } from "@/components/ui/glass-light";
+import { AppearanceSync } from "@/components/ui/appearance-sync";
+import { Wallpaper } from "@/components/ui/wallpaper";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: { default: "SemTrack · Academic workspace", template: "%s · SemTrack" },
@@ -11,11 +15,22 @@ export const metadata: Metadata = {
   icons: { icon: "/icons/mark.svg", apple: "/icons/apple.png" },
   appleWebApp: { capable: true, title: "SemTrack" },
 };
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0c1117" };
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#05080f" },
+    { media: "(prefers-color-scheme: light)", color: "#eaf0f7" },
+  ],
+};
 export default function Root({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-theme="dark" suppressHydrationWarning>
+    <html lang="en" data-theme="dark" data-quality="high" suppressHydrationWarning>
       <body>
+        <AppearanceSync />
+        <LiquidGlass />
+        <GlassLight />
+        <Wallpaper />
         {children}
         <Providers />
       </body>

@@ -183,6 +183,18 @@ export const studentInput = z.strictObject({
   currentSemesterId: id,
   isActive: z.boolean().default(true),
 });
+export const staffRoles = ["ADMIN", "MANAGER"] as const;
+export const staffInput = z.strictObject({
+  fullName: text(),
+  username,
+  role: z.enum(staffRoles),
+  isActive: z.boolean().default(true),
+});
+export const staffEditInput = z.strictObject({
+  fullName: text().optional(),
+  role: z.enum(staffRoles).optional(),
+  isActive: z.boolean().optional(),
+});
 export const markInput = z.strictObject({
   examinationId: id,
   marksObtained: amount.nullable(),
@@ -225,6 +237,7 @@ export const filterInput = z.strictObject({
   examinationId: id.optional(),
   studentId: id.optional(),
   status: z.enum(submissionTypes).optional(),
+  sort: z.enum(["recent", "rollNumber"]).optional(),
   q: z.string().trim().max(80).optional(),
   page: z.coerce.number().int().min(1).max(100000).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(25),

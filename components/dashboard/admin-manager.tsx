@@ -10,6 +10,7 @@ import { human, dateLabel } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge, Heading, LoadError, Loading } from "@/components/ui/common";
 import { Modal } from "@/components/ui/dialog";
+import { PasswordField } from "@/components/ui/password-field";
 import { DataTable, Pages } from "@/components/tables/data-table";
 import { RecordForm, type Values } from "@/components/forms/fields";
 import {
@@ -21,6 +22,7 @@ import {
   type FilterMap,
 } from "@/components/forms/filters";
 const labels: Record<string, string> = {
+  accounts: "Staff accounts",
   classes: "Classes and batches",
   schemes: "Academic settings",
   "audit-logs": "Activity logs",
@@ -28,6 +30,7 @@ const labels: Record<string, string> = {
 };
 const columns: Record<string, string[]> = {
   students: ["fullName", "username", "rollNumber", "classId", "isActive"],
+  accounts: ["fullName", "username", "role", "isActive", "lastLoginAt"],
   classes: ["name", "departmentId", "batchId", "currentSemesterId", "isActive"],
   batches: ["name", "admissionYear", "graduationYear", "curriculumSchemeId"],
   departments: ["name", "code", "isActive"],
@@ -48,6 +51,8 @@ const columns: Record<string, string[]> = {
   "audit-logs": ["action", "entityType", "reason", "createdAt"],
 };
 type Dialog = { kind: string; title: string; item?: Item };
+type IssuedCredential = { username: string } & ({ temporaryPassword: string } | { accessCode: string });
+type SaveResult = { username?: string; temporaryPassword?: string; credentials?: IssuedCredential[] };
 export function display(v: unknown) {
   if (v === undefined || v === null || v === "") return "—";
   if (typeof v === "boolean") return v ? "Yes" : "No";
@@ -60,7 +65,7 @@ export function AdminManager({ section }: { section: string }) {
     [filters, setFilters] = useState<FilterMap>({}),
     [page, setPage] = useState(1),
     [dialog, setDialog] = useState<Dialog | null>(null),
-    [output, setOutput] = useState<string | null>(null);
+    [issuedCredentials, setIssuedCredentials] = useState<IssuedCredential[] | null>(null);
   const [edition, setEdition] = useState(0);
   const base = "/api/admin/" + resource,
     list = useResource<{ items: Item[]; total: number; limit: number }>(
@@ -68,19 +73,14 @@ export function AdminManager({ section }: { section: string }) {
     ),
     opt = useResource<Options>("/api/admin/options");
   const readonly = resource === "audit-logs" || resource === "offerings";
-  function done(result: Values = {}) {
+  function done(result: SaveResult) {
     setDialog(null);
     list.refresh();
     opt.refresh();
     setEdition((i) => i + 1);
-    if (result.temporaryPassword || result.credentials)
-      setOutput(
-        JSON.stringify(
-          result.credentials ?? { username: result.username, temporaryPassword: result.temporaryPassword },
-          null,
-          2,
-        ),
-      );
+    if (result.credentials) setIssuedCredentials(result.credentials);
+    else if (result.username && result.temporaryPassword)
+      setIssuedCredentials([{ username: result.username, temporaryPassword: result.temporaryPassword }]);
     toast.success("Changes saved");
   }
   function show(kind: string, title: string, item?: Item) {
@@ -100,6 +100,10 @@ export function AdminManager({ section }: { section: string }) {
       router.push("/admin/reports" + query({ studentId: item._id }));
       return;
     }
+    if (resource === "accounts") {
+      names["reset-password"] = "Reset staff password";
+      names.archive = "Archive staff account";
+    }
     show(action, names[action] ?? human(action), item);
   }
   const defs: ColumnDef<Item>[] = (columns[resource] ?? []).map((k) => ({
@@ -111,7 +115,8 @@ export function AdminManager({ section }: { section: string }) {
         const item = opt.data?.[source[k]]?.find((o) => o._id === v);
         return item ? itemName(item) : "—";
       }
-      if (["createdAt", "publishedAt", "deadline", "expiresAt"].includes(k)) return dateLabel(v as string);
+      if (["createdAt", "publishedAt", "deadline", "expiresAt", "lastLoginAt"].includes(k))
+        return dateLabel(v as string);
       if (k === "status" || typeof v === "boolean")
         return <Badge tone={v === true ? "cyan" : ""}>{display(v)}</Badge>;
       return display(v);
@@ -131,6 +136,12 @@ export function AdminManager({ section }: { section: string }) {
         {!readonly && <option value="edit">Edit</option>}
         {resource === "students" &&
           ["reset-password", "report", "revoke", "archive"].map((a) => (
+            <option key={a} value={a}>
+              {human(a)}
+            </option>
+          ))}
+        {resource === "accounts" &&
+          ["reset-password", "revoke", "archive"].map((a) => (
             <option key={a} value={a}>
               {human(a)}
             </option>
@@ -174,12 +185,13 @@ export function AdminManager({ section }: { section: string }) {
         v = { isLocked: !dialog.item?.isLocked };
         break;
     }
-    done(await api<Values>(path, method, v));
+    done(await api<SaveResult>(path, method, v));
   }
   const tabNames =
     section === "classes" ? ["classes", "batches"] : section === "subjects" ? ["subjects", "offerings"] : [];
   const filterKeys: Record<string, string[]> = {
     students: ["departmentId", "batchId", "classId", "semesterId"],
+    accounts: [],
     classes: ["departmentId", "batchId"],
     semesters: ["batchId"],
     subjects: ["departmentId"],
@@ -261,6 +273,14 @@ export function AdminManager({ section }: { section: string }) {
         onChange={setFilter}
         keys={filterKeys[resource] ?? []}
         search={resource !== "offerings"}
+        sortOptions={
+          resource === "students"
+            ? [
+                { value: "", label: "Newest first" },
+                { value: "rollNumber", label: "Roll number (A–Z)" },
+              ]
+            : undefined
+        }
       />
       {list.error ? (
         <LoadError error={list.error} retry={list.refresh} />
@@ -293,6 +313,10 @@ export function AdminManager({ section }: { section: string }) {
             <CsvImport base={base} done={done} />
           ) : ["revoke", "archive", "lock"].includes(dialog.kind) ? (
             <Confirm save={() => save({})} />
+          ) : opt.error ? (
+            <LoadError error={opt.error} retry={opt.refresh} />
+          ) : !opt.data ? (
+            <Loading />
           ) : (
             <RecordForm
               key={`${dialog.kind}-${edition}`}
@@ -312,15 +336,29 @@ export function AdminManager({ section }: { section: string }) {
           )}
         </Modal>
       )}
-      {output !== null && (
+      {issuedCredentials !== null && (
         <Modal
           open
-          close={() => setOutput(null)}
+          close={() => setIssuedCredentials(null)}
           title="Private credentials"
-          description="Shown once. Distribute each credential only to its account owner."
+          description="Available until you close this dialog. Reveal each credential only for its account owner."
         >
-          <pre className="code">{output}</pre>
-          <Button onClick={() => setOutput(null)}>Done</Button>
+          <div className="stack">
+            {issuedCredentials.map((credential) => {
+              const isPassword = "temporaryPassword" in credential;
+              return (
+                <PasswordField
+                  key={credential.username}
+                  label={`${isPassword ? "Temporary password" : "Access code"} for ${credential.username}`}
+                  value={isPassword ? credential.temporaryPassword : credential.accessCode}
+                  autoComplete="off"
+                  readOnly
+                />
+              );
+            })}
+            {!issuedCredentials.length && <p>No new credentials were issued.</p>}
+            <Button onClick={() => setIssuedCredentials(null)}>Done</Button>
+          </div>
         </Modal>
       )}
     </>
@@ -353,7 +391,7 @@ export function Confirm({ save }: { save: () => Promise<void> }) {
     </>
   );
 }
-function CsvImport({ base, done }: { base: string; done: (v: Values) => void }) {
+function CsvImport({ base, done }: { base: string; done: (v: SaveResult) => void }) {
   const [csv, setCsv] = useState(""),
     [preview, setPreview] = useState<{
       preview: Values[];

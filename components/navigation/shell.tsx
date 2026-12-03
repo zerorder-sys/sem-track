@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import {
   Activity,
   Bell,
@@ -34,7 +35,8 @@ import {
   X,
 } from "lucide-react";
 import { MarkLogo } from "@/components/ui/logo";
-import { Theme, Logout } from "./actions";
+import { Appearance } from "@/components/ui/appearance";
+import { Logout } from "./actions";
 import type { Actor } from "@/types/session";
 import { useResource } from "@/lib/client";
 const student = [
@@ -52,6 +54,7 @@ const student = [
 const admin = [
   ["dashboard", "Dashboard", LayoutDashboard],
   ["students", "Students", UsersRound],
+  ["accounts", "Staff accounts", UserRound],
   ["classes", "Classes and batches", Building2],
   ["departments", "Departments", BookCopy],
   ["semesters", "Semesters", Layers3],
@@ -66,6 +69,7 @@ const admin = [
   ["schemes", "Academic settings", SlidersHorizontal],
   ["settings", "System settings", Settings],
 ] as const;
+const spring = { type: "spring", stiffness: 420, damping: 38, mass: 0.7 } as const;
 export function Shell({
   actor,
   branding,
@@ -76,14 +80,16 @@ export function Shell({
   children: React.ReactNode;
 }) {
   const path = usePathname(),
-    isAdmin = actor.role === "ADMIN",
-    base = isAdmin ? "/admin/" : "/student/",
-    links = isAdmin ? admin : student;
+    isStaff = actor.role !== "STUDENT",
+    base = isStaff ? "/admin/" : "/student/",
+    links = isStaff
+      ? admin.filter(([url]) => actor.role === "ADMIN" || !["accounts", "settings"].includes(url))
+      : student;
   const [collapsed, setCollapsed] = useState(false),
     [open, setOpen] = useState(false);
   const title = links.find(([url]) => path === base + url)?.[1] ?? "Notifications";
   const { data, refresh } = useResource<{ unread: number }>(
-    isAdmin ? null : "/api/student/notifications?limit=1",
+    isStaff ? null : "/api/student/notifications?limit=1",
   );
   useEffect(() => {
     window.addEventListener("notices-read", refresh);
@@ -95,7 +101,7 @@ export function Shell({
         Skip to content
       </a>
       {open && <button className="drawer-overlay" aria-label="Close menu" onClick={() => setOpen(false)} />}
-      <aside className="sidebar">
+      <aside className="sidebar glass-regular" data-glass="press">
         <Link href={base + "dashboard"} className="logo" onClick={() => setOpen(false)}>
           {branding.logo ? (
             <span className="custom-logo" style={{ backgroundImage: `url("${branding.logo}")` }} />
@@ -107,21 +113,27 @@ export function Shell({
         <button className="mobile-close icon-btn" aria-label="Close menu" onClick={() => setOpen(false)}>
           <X size={18} />
         </button>
-        <div className="side-caption">{isAdmin ? "ADMINISTRATION" : "WORKSPACE"}</div>
+        <div className="side-caption">{isStaff ? "ADMINISTRATION" : "WORKSPACE"}</div>
         <nav aria-label="Workspace navigation">
-          {links.map(([url, label, Icon]) => (
-            <Link
-              title={label}
-              key={url}
-              aria-current={path === base + url ? "page" : undefined}
-              className={`nav-link ${path === base + url ? "active" : ""}`}
-              href={base + url}
-              onClick={() => setOpen(false)}
-            >
-              <Icon size={17} />
-              <span>{label}</span>
-            </Link>
-          ))}
+          {links.map(([url, label, Icon]) => {
+            const active = path === base + url;
+            return (
+              <Link
+                title={label}
+                key={url}
+                aria-current={active ? "page" : undefined}
+                className={`nav-link ${active ? "active" : ""}`}
+                href={base + url}
+                onClick={() => setOpen(false)}
+              >
+                {active && (
+                  <motion.span layoutId="nav-active" className="nav-pill" transition={spring} aria-hidden="true" />
+                )}
+                <Icon size={17} />
+                <span>{label}</span>
+              </Link>
+            );
+          })}
         </nav>
         <div className="side-end">
           <Logout />
@@ -136,7 +148,7 @@ export function Shell({
         </div>
       </aside>
       <div className="workspace">
-        <header className="topbar">
+        <header className="topbar glass-regular" data-glass="press">
           <div className="breadcrumb">
             <button
               className="mobile-menu icon-btn"
@@ -147,13 +159,13 @@ export function Shell({
             </button>
             <Home size={15} />
             <ChevronRight size={12} />
-            <span>{isAdmin ? "Administration" : "Workspace"}</span>
+            <span>{isStaff ? "Administration" : "Workspace"}</span>
             <ChevronRight size={12} />
             <strong>{title}</strong>
           </div>
           <div className="top-actions">
-            <Theme />
-            {!isAdmin && (
+            <Appearance />
+            {!isStaff && (
               <Link
                 className="icon-btn notice-count"
                 aria-label={`Notifications: ${data?.unread ?? 0} unread`}
@@ -185,15 +197,26 @@ export function Shell({
         </footer>
       </div>
       <nav className="bottom-nav" aria-label="Mobile navigation">
-        {links.slice(0, 3).map(([url, label, Icon]) => (
-          <Link className={path === base + url ? "active" : ""} href={base + url} key={url}>
-            <Icon size={18} />
-            {label}
-          </Link>
-        ))}
+        {links.slice(0, 3).map(([url, label, Icon]) => {
+          const active = path === base + url;
+          return (
+            <Link className={active ? "active" : ""} href={base + url} key={url}>
+              {active && (
+                <motion.span
+                  layoutId="nav-active-mobile"
+                  className="nav-pill"
+                  transition={spring}
+                  aria-hidden="true"
+                />
+              )}
+              <Icon size={18} />
+              <span>{label}</span>
+            </Link>
+          );
+        })}
         <button onClick={() => setOpen(!open)}>
           <FolderArchive size={18} />
-          More
+          <span>More</span>
         </button>
       </nav>
     </div>

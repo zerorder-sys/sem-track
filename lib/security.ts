@@ -6,7 +6,9 @@ import { username, password } from "./validation";
 import { check } from "./errors";
 
 export function temporaryPassword() {
-  return randomBytes(18).toString("base64url");
+  const value = randomBytes(18).toString("base64url");
+  // Keep the first character spreadsheet-safe so credential CSV exports stay exact.
+  return /^[A-Za-z0-9]/.test(value) ? value : `A${value.slice(1)}`;
 }
 export function hashPassword(value: string) {
   return bcrypt.hash(password.parse(value), 12);

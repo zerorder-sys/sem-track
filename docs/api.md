@@ -4,7 +4,7 @@ Base path `/api`. Auth.js credentials endpoints use the standard Auth.js protoco
 
 Mutations require an authenticated HTTP-only session cookie, an **exact same-origin `Origin` header**, and `application/json` for requests with bodies. Auth.js sign-in and sign-out additionally use its CSRF token. Requests use whitelisted strict Zod schemas; Mongo queries are constructed on the server. Dates are ISO 8601 UTC/offset timestamps. IDs are 24-hex Mongo ObjectIds. An administrator is authorized across one institution. A student’s identity is taken only from the validated session.
 
-Statuses: 200 success, 201 created, 400 malformed JSON/current credential error, 401 expired or invalid session, 403 denied/origin/required rotation, 404 unavailable resource, 409 duplicate/locked/stale state, 413 oversized body, 415 wrong media type, 422 validation, 429 too many password changes, 503 readiness failure. Sign-in intentionally gives generic credential feedback, including on throttling.
+Statuses: 200 success, 201 created, 400 malformed JSON/current credential error, 401 expired or invalid session, 403 denied/origin/required rotation, 404 unavailable resource, 409 duplicate/locked/stale state, 413 oversized body, 415 wrong media type, 422 validation, 429 too many password changes, 503 readiness failure. Sign-in intentionally gives generic credential feedback, including on throttling or a failed verification check.
 
 ## Infrastructure and auth
 
@@ -12,8 +12,10 @@ Statuses: 200 success, 201 created, 400 malformed JSON/current credential error,
 |---|---|---|
 | GET | `/health` | DB ping plus initialized admin; no academic records. |
 | GET/POST | `/auth/*` | Auth.js providers, CSRF, credentials callback, session and sign-out. UI uses `signIn("credentials", ...)`. |
+| GET | `/auth/captcha` | Issues a short-lived signed login challenge: `{challenge:"What is 4 + 5?",token}`. Credentials sign-in must include `captchaToken` and `captchaAnswer`; a missing, wrong or expired answer fails with the same generic sign-in error. |
 | GET | `/auth/me` | Current validated actor; allowed during forced rotation. |
 | POST | `/auth/change-password` | `{currentPassword,newPassword}`. Changes hash, revokes every session, requires sign-in. |
+| POST | `/auth/skip-password-change` | `{skip:true}`. Completes optional first-login setup for the authenticated initial administrator or newly created student. Keeps the current password and session; persists the choice. Reset-required accounts cannot skip. |
 
 ## Student
 
@@ -57,6 +59,9 @@ Prefix `/admin`. Exact create schemas, enums and validation messages are in [`li
 | GET, PATCH, DELETE | `/students/:id` | Read/edit institutional profile or archive. Profile edits invalidate old sessions. |
 | POST | `/students/:id/reset-password` | `{}` generates a temporary password; `{password:"…"}` sets one without echoing it. Revokes sessions and requires rotation. |
 | POST | `/students/:id/revoke`, `/students/:id/archive` | `{}`. Revoke current sessions or archive/deactivate account. |
+| GET, POST | `/accounts` | Administrator only. List staff accounts or create one with `{fullName,username,role:"ADMIN"\|"MANAGER",isActive?,initialPassword?}`. A generated password is returned once when omitted. |
+| GET, PATCH, DELETE | `/accounts/:id` | Administrator only. Read/edit `{fullName?,role?,isActive?}` or archive a staff account. The last active administrator cannot be removed. |
+| POST | `/accounts/:id/reset-password`, `/accounts/:id/revoke`, `/accounts/:id/archive` | Administrator only. Reset (generated when `{}`), revoke sessions or archive. A reset requires a password change at next sign-in. |
 | GET | `/students/template`, `/subjects/template` | Download CSV header. |
 | POST | `/students/import`, `/subjects/import` | `{csv,commit:false}` for preview/row errors; `{csv,commit:true}` revalidates and commits. Maximum 100 rows; no partial import. |
 | GET, POST | `/{resource}` | List/create a department, batch, class, semester, subject, scheme, examination or announcement. |
@@ -76,11 +81,11 @@ Prefix `/admin`. Exact create schemas, enums and validation messages are in [`li
 | GET | `/audit-logs`, `/reports` | Paginated logs or scoped file export. |
 | GET, PATCH | `/settings` | `{institutionName,appName,logo}`. Logo is empty or a bounded inline PNG/WebP data URL. |
 
-`{resource}` values: `departments`, `batches`, `classes`, `semesters`, `subjects`, `schemes`, `examinations`, `announcements`. Scheme academic edits create a new version. `audience` in an announcement is an object with optional `classId`, `departmentId`, `batchId`; empty means the institution. Criteria intersect. An unverified scheme must not be represented as official.
+`{resource}` values: `departments`, `batches`, `classes`, `semesters`, `subjects`, `schemes`, `examinations`, `announcements`. Scheme academic edits create a new version. `audience` in an announcement is an object with optional `classId`, `departmentId`, `batchId`; empty means the institution. Criteria intersect. An unverified scheme must not be represented as official. Managers may use administration endpoints except `/accounts` and `/settings`, which are administrator-only.
 
 ## Filters and files
 
-Common admin filters: `departmentId`, `batchId`, `classId`, `semesterId`, `subjectId`, `examinationId`, `studentId`, `status`, `q`, `page`, `limit`, as applicable. `GET /admin/students` uses `semesterId` for the current semester. List envelopes contain `items,total,page,limit`. Exports apply to **all matching records**, not the visible list page.
+Common admin filters: `departmentId`, `batchId`, `classId`, `semesterId`, `subjectId`, `examinationId`, `studentId`, `status`, `q`, `page`, `limit`, as applicable. `GET /admin/students` uses `semesterId` for the current semester and accepts `sort=rollNumber` for roll-number A–Z; the default is newest first. List envelopes contain `items,total,page,limit`. Exports apply to **all matching records**, not the visible list page.
 
 `format=csv|xlsx|pdf`; `report=marks|pending|results|performance|gpa`. Example: `/api/admin/reports?report=pending&format=xlsx&classId=...`. Subject and exam filters narrow the displayed records; a student's semester GPA still counts all their eligible subjects in the selected semester. Student requests for another student's report are denied. CSV formula prefixes are neutralized, XLSX writes text as string cells, and report generation uses in-memory buffers.
 

@@ -26,11 +26,13 @@ export function FilterBar({
   onChange,
   keys = ["departmentId", "batchId", "classId", "semesterId", "examinationId"],
   search = false,
+  sortOptions,
 }: {
   value: FilterMap;
   onChange: (f: FilterMap) => void;
   keys?: string[];
   search?: boolean;
+  sortOptions?: { value: string; label: string }[];
 }) {
   const { data } = useResource<Options>("/api/admin/options"),
     [term, setTerm] = useState(value.q ?? "");
@@ -51,6 +53,21 @@ export function FilterBar({
             value={term}
             onChange={(e) => setTerm(e.target.value)}
           />
+        </label>
+      )}
+      {sortOptions && (
+        <label>
+          Sort by
+          <select
+            value={value.sort ?? ""}
+            onChange={(e) => onChange({ ...value, sort: e.target.value })}
+          >
+            {sortOptions.map((option) => (
+              <option value={option.value} key={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
         </label>
       )}
       {keys.map((k) => (

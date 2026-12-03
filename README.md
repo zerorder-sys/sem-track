@@ -9,7 +9,7 @@ A private academic workspace for KTU B.Tech students and their institution. SemT
 ## Workspace
 
 - **Students:** overview, marks with autosave and atomic bulk submission, semester history and examination calendar, analytics, SGPA/CGPA, backlog attempts, live target calculator, announcements, notification receipts, profile, private CGPA goal and settings.
-- **Administrators:** departments, batches, classes, curriculum versions, semesters and promotions, subject assignments, examination schedules/locks, individual and CSV account provisioning, access revocation, verification and correction queues, attested university records, scoped analytics, report exports, branding and audit history.
+- **Administrators:** departments, batches, classes, curriculum versions, semesters and promotions, subject assignments, examination schedules/locks, sortable student records by newest or roll number, individual and CSV account provisioning, administrator/manager staff accounts, access revocation, verification and correction queues, attested university records, scoped analytics, report exports, branding and audit history. Managers can use administration pages but cannot manage staff accounts or system settings.
 - **Academic records:** absence, pending results and numeric zero are distinct. Each offering freezes its academic rules. A supplementary attempt has its own examination and result records. A verified input does not turn an estimate into an official university result.
 - **Exports:** private CSV, Excel XLSX and PDF, with the selected scope, institution, generation time and academic statistics. Students only receive their own records.
 - **Interface:** default dark theme, optional light theme, collapsible sidebar, mobile navigation, self-hosted Inter, accessible dialogs and an installable PWA. The only offline-cached document is a public connection fallback.
@@ -35,7 +35,7 @@ npm run bootstrap:admin
 npm run dev
 ```
 
-Open **http://localhost:3000**, sign in and change the bootstrap password. A first login has no access to academic APIs until that change is complete. There is no public signup or default admin login. A deployment containing only an admin correctly shows empty academic records.
+Open **http://localhost:3000** and sign in. Sign-in includes a short arithmetic verification check; its signed challenge expires after five minutes and a fresh question is issued after a failed attempt. On first login, the initial administrator and newly created students can **Change password** or **Skip for now** to open their dashboard. Skipping is saved to the account and keeps the current password; **Settings → Change password** remains available later. Academic APIs become available after either choice. An administrator-initiated password reset still requires a change. There is no public signup or default admin login. A deployment containing only an admin correctly shows empty academic records.
 
 ### Environment
 
@@ -52,7 +52,7 @@ Open **http://localhost:3000**, sign in and change the bootstrap password. A fir
 | `AUTHORIZED_COHORT_FILE`, `COHORT_INITIAL_PASSWORD` | Optional, private first-deployment roster and its supplied shared starting password. See below. |
 | `PORT` | Production listener; supplied by Render. Defaults to 3000. |
 
-Bootstrap creates indexes and a single initial administrator. It never overwrites passwords. Every production start runs it before starting Next.js on `0.0.0.0:$PORT`. Builds do not open MongoDB connections.
+Bootstrap creates indexes and a single initial administrator. It never overwrites passwords. It also enables first-login skipping for older accounts still on their original session version; previously reset or revoked accounts stay restricted. Every production start runs it before starting Next.js on `0.0.0.0:$PORT`. Builds do not open MongoDB connections.
 
 ### Authorized 2026–2030 class roster
 
@@ -60,10 +60,15 @@ The supplied **59-account** roster is prepared in the original local workspace a
 
 1. Obtain the college’s authorization for real records and credentials. Use synthetic data for development and testing.
 2. Locally, set `AUTHORIZED_COHORT_FILE=.private/cohort.csv`. On Render, add the file as a **Secret File** named `cohort.csv` and set `AUTHORIZED_COHORT_FILE=/etc/secrets/cohort.csv`. The header is `fullName,username,rollNumber`. Do not add a password column.
-3. Set `COHORT_INITIAL_PASSWORD` privately to the starting password supplied with the roster. Run bootstrap or deploy. It creates the department, batch, S1, class and accounts in one transaction. No actual subjects or official grading scheme are inferred. A username collision aborts the import without resetting an existing account.
+3. Set `COHORT_INITIAL_PASSWORD` privately to the starting password supplied with the roster. Run bootstrap or deploy. It creates the department, batch, S1–S8, class and accounts in one transaction. S1 is active; S2–S8 are planned, with academic years derived from the batch admission year. No actual subjects or official grading scheme are inferred. A username collision aborts the import without resetting an existing account.
 4. In **Classes and batches → Issue class access codes**, select the class. Deliver each unique code privately to its owner. Codes are shown once; only verifiers are stored. If a code is lost, use the student password-reset workflow.
 5. Students enter their college email, supplied starting password and **Have a class access code?** value. They can **Skip for now**, change their password immediately, or change it later in Settings. Keeping the shared password also keeps the personal code requirement. Setting a personal password removes the code requirement and revokes earlier sessions.
-6. After initialization, remove the roster secret file and both optional cohort variables. Subsequent boots do not reprovision accounts. Administrative password resets and ordinary temporary credentials still require a change.
+6. After initialization, remove the roster secret file and both optional cohort variables. Subsequent boots do not reprovision accounts. Administrative password resets still require a change.
+
+For **individual temporary passwords**, run `npm run import:cohort -- .private/cohort.csv` from the local workspace.
+This uses the same roster and academic setup, saves one generated password per student to the ignored
+`.private/student-logins.csv`, and needs no class access code. Students can change their password or skip
+on first login. The command preserves existing accounts and refuses to overwrite an existing login file.
 
 ## Academic setup
 
@@ -96,7 +101,7 @@ Creates one clearly labelled demonstration department/batch/class, S1, three exa
 4. Obtain the Atlas `mongodb+srv://` connection string, URL-encode any reserved characters in its credentials and include the database name. Keep it in secret configuration.
 5. Click **Deploy to Render** above. Enter `MONGODB_URI`, `ADMIN_USERNAME` and `ADMIN_INITIAL_PASSWORD`. Render generates `AUTH_SECRET`. Optional private cohort provisioning is separate.
 6. Deploy. `/api/health` returns 200 only with a reachable database and an initialized active administrator. If bootstrap fails, verify Atlas access, replica-set connectivity and privileges in the service logs.
-7. Open the generated HTTPS URL, log in, change the temporary admin password and remove its initial-password environment value. Import students and configure the academic semesters.
+7. Open the generated HTTPS URL and log in. Choose **Change password** or **Skip for now** on the first-login screen; the password can also be changed later in Settings. Remove the initial-password environment value after initialization. Import students and configure the academic semesters.
 
 `render.yaml` is a single dynamic Node web service. No build-time DB connection, paid API key, email provider or persistent Render disk is used. Atlas owns persistent data. The Blueprint uses `autoDeployTrigger: 'off'`; change to `commit` for every push or `checksPass` after GitHub checks, then sync the Blueprint. See the [Blueprint specification](https://render.com/docs/blueprint-spec) and [free service restrictions](https://render.com/docs/free).
 

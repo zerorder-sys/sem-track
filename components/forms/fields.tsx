@@ -4,6 +4,7 @@ import { exampleAssessment, exampleScheme } from "@/lib/example-scheme";
 import { examTypes, subjectTypes } from "@/lib/validation";
 import { human } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { PasswordField } from "@/components/ui/password-field";
 import { itemName, source, type Options } from "./filters";
 export type Values = Record<string, unknown>;
 type Field = {
@@ -13,6 +14,7 @@ type Field = {
   optional?: boolean;
   initial?: unknown;
   label?: string;
+  hideOnEdit?: boolean;
 };
 const field = (key: string, type?: Field["type"], initial?: unknown): Field => ({ key, type, initial });
 const optional = (key: string, type?: Field["type"]): Field => ({ key, type, optional: true });
@@ -31,6 +33,15 @@ const active = field("isActive", "check", true),
   sub = field("subjectId"),
   name = field("name"),
   reason = field("reason", "long");
+const optionSections: Record<string, string> = {
+  departments: "Departments",
+  batches: "Classes and batches",
+  classes: "Classes and batches",
+  schemes: "Academic settings",
+  semesters: "Semesters",
+  subjects: "Subjects",
+  examinations: "Examinations",
+};
 export const fieldSets: Record<string, Field[]> = {
   departments: [name, field("code"), active],
   batches: [
@@ -42,7 +53,7 @@ export const fieldSets: Record<string, Field[]> = {
   ],
   classes: [name, dept, batch, optional("currentSemesterId"), active],
   semesters: [
-    field("semesterNumber", "number", 1),
+    { ...field("semesterNumber", "number", 1), choices: ["1", "2", "3", "4", "5", "6", "7", "8"] },
     field("academicYear"),
     batch,
     scheme,
@@ -101,6 +112,13 @@ export const fieldSets: Record<string, Field[]> = {
     active,
     optional("initialPassword", "secret"),
   ],
+  accounts: [
+    field("fullName"),
+    { ...field("username"), hideOnEdit: true },
+    choose("role", ["ADMIN", "MANAGER"]),
+    active,
+    optional("initialPassword", "secret"),
+  ],
   announcements: [
     field("title"),
     field("content", "long"),
@@ -154,7 +172,12 @@ export function RecordForm({
   label?: string;
   edit?: boolean;
 }) {
-  const fields = fieldSets[kind].filter((f) => !(edit && f.key === "initialPassword"));
+  const fields = fieldSets[kind].filter(
+    (f) => !(edit && (f.key === "initialPassword" || f.hideOnEdit)),
+  );
+  const missingRequiredOptions = fields.some(
+    (f) => source[f.key] && !f.optional && !(options[source[f.key]]?.length),
+  );
   const [values, setValues] = useState<Values>(() => {
     const sourceValues =
       kind === "announcements" ? { ...initial, ...((initial.audience as Values) ?? {}) } : initial;
@@ -213,7 +236,9 @@ export function RecordForm({
       <div className="form-grid">
         {fields.map((f) => {
           const key = f.key,
-            caption = f.label ?? human(key.replace(/Id$/, "")) + (f.type === "date" ? " (IST)" : "");
+            caption = f.label ?? human(key.replace(/Id$/, "")) + (f.type === "date" ? " (IST)" : ""),
+            collection = source[key],
+            noOptions = !!collection && !(options[collection]?.length);
           if (f.type === "check")
             return (
               <label className="check" key={key}>
@@ -231,15 +256,28 @@ export function RecordForm({
             onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
               change(key, e.target.value),
           };
+          if (f.type === "secret")
+            return (
+              <PasswordField
+                key={key}
+                name={key}
+                label={caption}
+                autoComplete="new-password"
+                hint="Leave empty to generate a secure temporary password."
+                {...attrs}
+              />
+            );
           return (
             <label className={["json", "long"].includes(f.type ?? "") ? "wide" : ""} key={key}>
               {caption}
-              {source[key] || f.type === "select" ? (
-                <select {...attrs}>
-                  <option value="">{f.optional ? "Not set" : "Select…"}</option>
+              {collection || f.type === "select" || f.choices ? (
+                <select {...attrs} disabled={noOptions}>
+                  <option value="">
+                    {noOptions ? `No ${human(collection).toLowerCase()} available` : f.optional ? "Not set" : "Select…"}
+                  </option>
                   {f.choices
-                    ? f.choices.map((c) => <option key={c}>{c}</option>)
-                    : (options[source[key]] ?? []).map((o) => (
+                    ? f.choices.map((c) => <option key={c} value={c}>{key === "semesterNumber" ? `S${c}` : c}</option>)
+                    : (options[collection] ?? []).map((o) => (
                         <option key={o._id} value={o._id}>
                           {itemName(o)}
                         </option>
@@ -255,17 +293,15 @@ export function RecordForm({
                 <input
                   {...attrs}
                   step={f.type === "number" ? "any" : undefined}
-                  type={
-                    f.type === "secret"
-                      ? "password"
-                      : f.type === "date"
-                        ? "datetime-local"
-                        : f.type === "number"
-                          ? "number"
-                          : "text"
-                  }
-                  autoComplete={f.type === "secret" ? "new-password" : "off"}
+                  type={f.type === "date" ? "datetime-local" : f.type === "number" ? "number" : "text"}
+                  autoComplete="off"
                 />
+              )}
+              {noOptions && (
+                <small>
+                  No {human(collection).toLowerCase()} have been created yet. Add them in {optionSections[collection]}.
+                  {f.optional ? " This field can be left empty." : " Then reopen this form."}
+                </small>
               )}
               {f.type === "json" && (
                 <small>
@@ -276,9 +312,6 @@ export function RecordForm({
                       : "Review the example configuration against your curriculum."}
                 </small>
               )}
-              {key === "initialPassword" || (key === "password" && f.optional) ? (
-                <small>Leave empty to generate a secure temporary password.</small>
-              ) : null}
               {key === "logo" && <small>Optional PNG or WebP data URL, up to 100 KB encoded.</small>}
             </label>
           );
@@ -290,7 +323,7 @@ export function RecordForm({
         </p>
       )}
       <div className="form-end">
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy || missingRequiredOptions}>
           {busy ? "Saving…" : label}
         </Button>
       </div>

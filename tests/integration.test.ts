@@ -8,7 +8,13 @@ import { authenticate, temporaryPassword } from "@/lib/security";
 import { liveActor } from "@/lib/auth";
 import { authorize } from "@/lib/permissions";
 import { exampleAssessment, exampleScheme } from "@/lib/example-scheme";
-import { accountAction, changePassword, createStudent, editStudent } from "@/services/accounts";
+import {
+  accountAction,
+  changePassword,
+  createStudent,
+  editStudent,
+  skipPasswordChange,
+} from "@/services/accounts";
 import { assign, promote, saveCatalog } from "@/services/catalog";
 import { importCsv, studentHeader } from "@/services/imports";
 import {
@@ -27,6 +33,7 @@ import type { Actor } from "@/types/session";
 import type { Filters } from "@/lib/validation";
 import { provisionCohort, issueCodes } from "@/services/cohort";
 import { seedDemo } from "@/services/demo";
+import { createStaff, editStaff, staffAction } from "@/services/staff";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -66,16 +73,80 @@ afterAll(async () => {
   await mongo?.stop();
 });
 describe.sequential("replica-set workflows", () => {
+  it("generates spreadsheet-safe temporary passwords", () => {
+    for (let i = 0; i < 100; i++) {
+      const value = temporaryPassword();
+      expect(value).toHaveLength(24);
+      expect(value).toMatch(/^[A-Za-z0-9]/);
+    }
+  });
   it("bootstraps only once and never overwrites the existing password", async () => {
     delete process.env.ADMIN_INITIAL_PASSWORD;
+    await User.updateOne({ _id: admin.id }, { $unset: { canSkipPasswordChange: 1 } });
     expect(await bootstrap()).toBe(false);
+    admin = (await liveActor(admin.id, admin.sessionVersion))!;
+    expect(admin.canSkipPasswordChange).toBe(true);
     expect(await User.countDocuments({ role: "ADMIN" })).toBe(1);
     expect(await authenticate("Test.Admin", secret, "unit")).toMatchObject({ id: admin.id });
     expect(await authenticate("test.admin", "incorrect", "unit")).toBeNull();
     expect(() => authorize(admin, "ADMIN")).toThrow("Change");
+    await skipPasswordChange(admin);
+    admin = (await liveActor(admin.id, admin.sessionVersion))!;
+    expect(() => authorize(admin, "ADMIN")).not.toThrow();
+    expect(admin).toMatchObject({ mustChangePassword: false, canSkipPasswordChange: false });
+    expect(await authenticate("test.admin", secret, "unit")).toMatchObject({ id: admin.id });
+    await bootstrap();
+    await expect(skipPasswordChange(admin)).rejects.toMatchObject({ status: 403 });
     await changePassword(admin, secret, personal);
     expect(await liveActor(admin.id, admin.sessionVersion)).toBeUndefined();
     admin = (await liveActor(admin.id, admin.sessionVersion + 1))!;
+  });
+  it("adds manager accounts while keeping staff management administrator-only", async () => {
+    const pass = temporaryPassword();
+    const created = await createStaff(admin, {
+      fullName: "Synthetic Manager",
+      username: "manager.one",
+      role: "MANAGER",
+      initialPassword: pass,
+    });
+    expect(created.temporaryPassword).toBeUndefined();
+    const auth = await authenticate("manager.one", pass, "unit");
+    const manager = (await liveActor(auth!.id, auth!.sessionVersion))!;
+    expect(manager.role).toBe("MANAGER");
+    await skipPasswordChange(manager);
+    const activeManager = (await liveActor(manager.id, manager.sessionVersion))!;
+    expect(() => authorize(activeManager, ["ADMIN", "MANAGER"])).not.toThrow();
+    expect(() => authorize(activeManager, "ADMIN")).toThrow("Access denied");
+    await expect(
+      createStaff(activeManager, {
+        fullName: "Escalation Attempt",
+        username: "manager.two",
+        role: "ADMIN",
+      }),
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(
+      staffAction(activeManager, admin.id, "reset-password", {}),
+    ).rejects.toMatchObject({
+      status: 403,
+    });
+    await expect(editStaff(admin, admin.id, { role: "MANAGER" })).rejects.toThrow(
+      "own administrator",
+    );
+    await expect(staffAction(admin, admin.id, "archive", {})).rejects.toThrow("own account");
+    const archived = await editStaff(admin, manager.id, { isActive: false });
+    expect(archived).toMatchObject({ role: "MANAGER", isActive: false });
+    expect(await liveActor(manager.id, manager.sessionVersion)).toBeUndefined();
+    const generated = await createStaff(admin, {
+      fullName: "Synthetic Manager Two",
+      username: "manager.two",
+      role: "MANAGER",
+    });
+    expect(generated.temporaryPassword).toBeTruthy();
+    const reset = await staffAction(admin, generated._id, "reset-password", {});
+    expect(reset.temporaryPassword).toBeTruthy();
+    const resetAuth = await authenticate("manager.two", reset.temporaryPassword!, "unit");
+    const resetActor = (await liveActor(resetAuth!.id, resetAuth!.sessionVersion))!;
+    expect(resetActor).toMatchObject({ mustChangePassword: true, canSkipPasswordChange: false });
   });
   it("creates department, curriculum, semester, class, subject and three exam definitions", async () => {
     const dept = ids(await saveCatalog(admin, "departments", { name: "Synthetic department", code: "TST" }));
@@ -119,18 +190,47 @@ describe.sequential("replica-set workflows", () => {
     await assign(admin, { classId: cls, semesterId: term, subjectId: subject });
     expect(await Examination.countDocuments()).toBe(3);
   });
-  it("creates unique students, rejects duplicates, enforces password rotation and role access", async () => {
+  it("creates unique students, rejects duplicates, supports immediate password changes and enforces role access", async () => {
     const first = await createStudent(admin, input("student.one"));
     const auth = await authenticate("STUDENT.ONE", first.temporaryPassword, "unit");
     expect(auth).toBeTruthy();
     const a = (await liveActor(first._id, auth!.sessionVersion))!;
+    expect(a.canSkipPasswordChange).toBe(true);
     await changePassword(a, first.temporaryPassword!, personal);
     student = (await liveActor(first._id, a.sessionVersion + 1))!;
+    expect(student.canSkipPasswordChange).toBe(false);
     expect(() => authorize(student, "ADMIN")).toThrow("Access denied");
     await expect(createStudent(admin, input("Student.One"))).rejects.toMatchObject({ code: 11000 });
     const second = await createStudent(admin, input("student.two"));
     other = (await liveActor(second._id, 1))!;
     expect(await Enrollment.countDocuments({ studentId: first._id })).toBe(1);
+  });
+  it("persists student first-login skipping but rejects skipping after a reset, including stale actors", async () => {
+    const created = await createStudent(admin, input("skip.learner"));
+    const first = (await liveActor(created._id, 1))!;
+    expect(() => authorize(first, "STUDENT")).toThrow("Change");
+    await skipPasswordChange(first);
+    const login = await authenticate(created.username, created.temporaryPassword, "unit");
+    const skipped = (await liveActor(login!.id, login!.sessionVersion))!;
+    expect(skipped).toMatchObject({
+      mustChangePassword: false,
+      canSkipPasswordChange: false,
+      sessionVersion: first.sessionVersion,
+    });
+    expect(() => authorize(skipped, "STUDENT")).not.toThrow();
+    expect(await AuditLog.countDocuments({ entityId: first.id, action: "SKIP_PASSWORD_CHANGE" })).toBe(1);
+    const reset = await accountAction(admin, first.id, "reset-password", {});
+    expect(await liveActor(first.id, first.sessionVersion)).toBeUndefined();
+    await expect(skipPasswordChange(first)).rejects.toMatchObject({ status: 403 });
+    const resetLogin = await authenticate(created.username, reset.temporaryPassword, "unit");
+    const required = (await liveActor(resetLogin!.id, resetLogin!.sessionVersion))!;
+    expect(required).toMatchObject({ mustChangePassword: true, canSkipPasswordChange: false });
+    await expect(skipPasswordChange({ ...required, canSkipPasswordChange: true })).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(() => authorize(required, "STUDENT")).toThrow("Change");
+    await changePassword(required, reset.temporaryPassword!, personal);
+    expect((await liveActor(required.id, required.sessionVersion + 1))?.mustChangePassword).toBe(false);
   });
   it("previews CSV rows, detects duplicates and commits validated rows atomically", async () => {
     const csv =
@@ -335,7 +435,11 @@ describe.sequential("replica-set workflows", () => {
     const reset = await accountAction(admin, other.id, "reset-password", {});
     expect(await liveActor(other.id, other.sessionVersion)).toBeUndefined();
     const a = await authenticate(other.username, reset.temporaryPassword, "unit");
-    expect((await liveActor(a!.id, a!.sessionVersion))?.mustChangePassword).toBe(true);
+    await User.updateOne({ _id: other.id }, { $unset: { canSkipPasswordChange: 1 } });
+    await bootstrap();
+    const required = (await liveActor(a!.id, a!.sessionVersion))!;
+    expect(required).toMatchObject({ mustChangePassword: true, canSkipPasswordChange: false });
+    await expect(skipPasswordChange(required)).rejects.toMatchObject({ status: 403 });
     await editStudent(admin, other.id, { isActive: false });
     expect(await authenticate(other.username, reset.temporaryPassword, "unit")).toBeNull();
     await editStudent(admin, other.id, { fullName: "Still inactive" });

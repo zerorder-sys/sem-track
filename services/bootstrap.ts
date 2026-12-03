@@ -6,6 +6,16 @@ import { record } from "./audit";
 export async function bootstrap() {
   await connect();
   await initializeIndexes();
+  // Upgrade untouched first-login accounts. Every previous reset/revocation advanced the session version.
+  await User.updateMany(
+    {
+      canSkipPasswordChange: { $exists: false },
+      mustChangePassword: true,
+      sessionVersion: 1,
+      sharedCredential: { $ne: true },
+    },
+    { $set: { canSkipPasswordChange: true } },
+  );
   if (await User.exists({ role: "ADMIN" })) return false;
   const name = username.parse(process.env.ADMIN_USERNAME);
   const hash = await hashPassword(process.env.ADMIN_INITIAL_PASSWORD || "");
@@ -21,6 +31,7 @@ export async function bootstrap() {
             passwordHash: hash,
             role: "ADMIN",
             mustChangePassword: true,
+            canSkipPasswordChange: true,
           },
         ],
         { session },

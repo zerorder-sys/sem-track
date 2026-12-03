@@ -1,5 +1,6 @@
 import type { NextAuthOptions } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
+import { verifyLoginCaptcha } from "./captcha";
 import { authenticate } from "./security";
 import { connect } from "./db";
 import { User } from "@/models";
@@ -25,6 +26,7 @@ export async function liveActor(
     role: user.role,
     sessionVersion: user.sessionVersion,
     mustChangePassword: user.mustChangePassword,
+    canSkipPasswordChange: user.mustChangePassword && user.canSkipPasswordChange === true,
     classId: user.classId?.toString() ?? null,
     batchId: user.batchId?.toString() ?? null,
     departmentId: user.departmentId?.toString() ?? null,
@@ -41,7 +43,13 @@ export const authOptions: NextAuthOptions = {
   providers: [
     Credentials({
       name: "SemTrack",
-      credentials: { username: { label: "Username" }, password: { label: "Password", type: "password" } },
+      credentials: {
+        username: { label: "Username" },
+        password: { label: "Password", type: "password" },
+        accessCode: { label: "Class access code", type: "password" },
+        captchaToken: { label: "Verification token", type: "hidden" },
+        captchaAnswer: { label: "Verification answer" },
+      },
       async authorize(credentials, req) {
         // Render's ingress appends the source address. Never use a caller-selected first hop.
         const network = process.env.RENDER
@@ -50,11 +58,13 @@ export const authOptions: NextAuthOptions = {
               .at(-1)!
               .trim()
           : "local";
+        const details = credentials as Record<string, unknown> | undefined;
+        if (!verifyLoginCaptcha(details?.captchaToken, details?.captchaAnswer)) return null;
         return authenticate(
-          credentials?.username,
-          credentials?.password,
+          details?.username,
+          details?.password,
           network,
-          (credentials as Record<string, unknown> | undefined)?.accessCode,
+          details?.accessCode,
         );
       },
     }),

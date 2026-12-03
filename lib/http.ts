@@ -66,7 +66,7 @@ export async function body(request: Request): Promise<unknown> {
 }
 export async function protectedRoute(
   request: Request,
-  role: Role | undefined,
+  role: Role | Role[] | undefined,
   fn: (actor: Actor) => Promise<unknown>,
   allowChange = false,
 ) {

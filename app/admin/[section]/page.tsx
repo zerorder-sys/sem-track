@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { pageActor } from "@/lib/permissions";
 import { AdminOverview } from "@/components/dashboard/overview";
 import { AdminManager } from "@/components/dashboard/admin-manager";
@@ -12,8 +12,10 @@ export default async function AdminPage({
   params: Promise<{ section: string }>;
   searchParams: Promise<{ studentId?: string }>;
 }) {
-  await pageActor("ADMIN");
+  const actor = await pageActor(["ADMIN", "MANAGER"]);
   const { section } = await params;
+  if (["accounts", "settings"].includes(section) && actor.role !== "ADMIN")
+    redirect("/admin/dashboard");
   if (section === "dashboard" || section === "analytics")
     return <AdminOverview analytics={section === "analytics"} />;
   if (section === "marks" || section === "verification")
@@ -23,6 +25,7 @@ export default async function AdminPage({
   if (
     [
       "students",
+      "accounts",
       "classes",
       "batches",
       "departments",

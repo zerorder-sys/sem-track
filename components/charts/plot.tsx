@@ -51,11 +51,12 @@ export default function Plot({
       <Tooltip
         cursor={{ fill: "var(--raised)" }}
         contentStyle={{
-          background: "var(--surface)",
-          border: "1px solid var(--line)",
-          borderRadius: 8,
+          background: "var(--surface-solid)",
+          border: "1px solid var(--line-strong)",
+          borderRadius: 10,
           color: "var(--text)",
           fontSize: 12,
+          boxShadow: "0 22px 50px -26px rgba(0, 0, 0, 0.75)",
         }}
       />
       <Legend wrapperStyle={{ fontSize: 11, paddingTop: 8 }} />

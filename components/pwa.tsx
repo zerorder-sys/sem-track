@@ -1,6 +1,6 @@
 "use client";
 import { useEffect } from "react";
-import { Toaster } from "sonner";
+import { GlassToast } from "@/components/ui/glass";
 export function Providers() {
   useEffect(() => {
     try {
@@ -9,5 +9,5 @@ export function Providers() {
     if ("serviceWorker" in navigator && process.env.NODE_ENV === "production")
       navigator.serviceWorker.register("/sw.js").catch(() => {});
   }, []);
-  return <Toaster position="bottom-right" closeButton richColors />;
+  return <GlassToast />;
 }

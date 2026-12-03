@@ -12,7 +12,7 @@ import { enrollStudent } from "./enrollment";
 import { record } from "./audit";
 
 // The deployment operator opts into provisioning by mounting a private roster.
-export async function provisionCohort() {
+export async function provisionCohort({ individualPasswords = false }: { individualPasswords?: boolean } = {}) {
   if (!process.env.AUTHORIZED_COHORT_FILE || (await Settings.exists({ key: "cohort:2026:installed" })))
     return;
   const raw = await readFile(process.env.AUTHORIZED_COHORT_FILE, "utf8");
@@ -28,12 +28,17 @@ export async function provisionCohort() {
     .min(1)
     .max(100)
     .parse(rows);
+  const credentials = students.map(([fullName, name]) => ({
+    fullName,
+    username: name,
+    temporaryPassword: individualPasswords ? temporaryPassword() : process.env.COHORT_INITIAL_PASSWORD || "",
+  }));
   const hashes: string[] = [];
-  for (const student of students) {
-    check(student[1].includes("@"), "Use college email usernames");
-    hashes.push(await hashPassword(process.env.COHORT_INITIAL_PASSWORD || ""));
+  for (const credential of credentials) {
+    check(credential.username.includes("@"), "Use college email usernames");
+    hashes.push(await hashPassword(credential.temporaryPassword));
   }
-  await transaction(async (session) => {
+  return transaction(async (session) => {
     if (await Settings.exists({ key: "cohort:2026:installed" }).session(session)) return;
     const admin = await User.findOne({ role: "ADMIN" }).session(session).orFail();
     const scheme = await Scheme.findOneAndUpdate(
@@ -51,11 +56,23 @@ export async function provisionCohort() {
       { $setOnInsert: { admissionYear: 2026, graduationYear: 2030, curriculumSchemeId: scheme._id } },
       { session, upsert: true, new: true },
     );
-    const sem = await Semester.findOneAndUpdate(
-      { batchId: batch._id, semesterNumber: 1, academicYear: "2026–27" },
-      { $setOnInsert: { curriculumSchemeId: batch.curriculumSchemeId, status: "ACTIVE" } },
-      { session, upsert: true, new: true },
-    );
+    const semesters = [];
+    for (let semesterNumber = 1; semesterNumber <= 8; semesterNumber++) {
+      const year = batch.admissionYear + Math.floor((semesterNumber - 1) / 2);
+      semesters.push(
+        await Semester.findOneAndUpdate(
+          { batchId: batch._id, semesterNumber, academicYear: `${year}–${String(year + 1).slice(-2)}` },
+          {
+            $setOnInsert: {
+              curriculumSchemeId: batch.curriculumSchemeId,
+              status: semesterNumber === 1 ? "ACTIVE" : "PLANNED",
+            },
+          },
+          { session, upsert: true, new: true },
+        ),
+      );
+    }
+    const sem = semesters[0];
     const cls = await Classroom.findOneAndUpdate(
       { name: "Cyber Security", departmentId: dept._id, batchId: batch._id },
       { $setOnInsert: { currentSemesterId: sem._id } },
@@ -75,9 +92,10 @@ export async function provisionCohort() {
             currentSemesterId: sem._id,
             role: "STUDENT",
             passwordHash: hashes[i],
-            sharedCredential: true,
-            mustChangePassword: false,
-            suggestPasswordChange: true,
+            sharedCredential: !individualPasswords,
+            mustChangePassword: individualPasswords,
+            canSkipPasswordChange: individualPasswords,
+            suggestPasswordChange: !individualPasswords,
           },
         ],
         { session },
@@ -91,6 +109,7 @@ export async function provisionCohort() {
     await record(session, { id: String(admin._id) }, "PROVISION_COHORT", "Class", cls._id, null, {
       count: students.length,
     });
+    return { created: students.length, credentials: individualPasswords ? credentials : [] };
   });
 }
 export async function issueCodes(actor: Actor, input: unknown) {

@@ -41,7 +41,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
             <Network size={16} /> KTU B.Tech <b> / </b> Academic progress
           </div>
         </section>
-        <section className="login-card">
+        <section className="login-card glass-regular" data-glass="interactive">
           <span className="tile-icon">
             <LockKeyhole size={21} />
           </span>

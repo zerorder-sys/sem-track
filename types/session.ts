@@ -1,4 +1,4 @@
-export type Role = "ADMIN" | "STUDENT";
+export type Role = "ADMIN" | "MANAGER" | "STUDENT";
 export interface Actor {
   id: string;
   role: Role;
@@ -6,6 +6,7 @@ export interface Actor {
   username: string;
   sessionVersion: number;
   mustChangePassword: boolean;
+  canSkipPasswordChange: boolean;
   departmentId: string | null;
   batchId: string | null;
   classId: string | null;

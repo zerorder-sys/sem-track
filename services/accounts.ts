@@ -19,7 +19,13 @@ export async function listStudents(f: Filters) {
     where.$or = ["fullName", "username", "rollNumber", "registrationNumber"].map((k) => ({
       [k]: literalSearch(f.q!),
     }));
-  return page(User, where, f);
+  return page(
+    User,
+    where,
+    f,
+    undefined,
+    f.sort === "rollNumber" ? { rollNumber: 1, _id: 1 } : undefined,
+  );
 }
 async function placement(v: Student, session: ClientSession) {
   const { cls } = await validClass(v.classId, v.currentSemesterId, session);
@@ -31,7 +37,7 @@ async function placement(v: Student, session: ClientSession) {
 export async function insertStudent(actor: Actor, v: Student, hash: string, session: ClientSession) {
   await placement(v, session);
   const [student] = await User.create(
-    [{ ...v, passwordHash: hash, role: "STUDENT", mustChangePassword: true }],
+    [{ ...v, passwordHash: hash, role: "STUDENT", mustChangePassword: true, canSkipPasswordChange: true }],
     { session },
   );
   await enrollStudent(student._id, v.classId, v.currentSemesterId, session);
@@ -93,6 +99,7 @@ export async function accountAction(
     if (hash) {
       user.passwordHash = hash;
       user.mustChangePassword = true;
+      user.canSkipPasswordChange = false;
       user.sharedCredential = false;
       user.accessCodeHash = undefined;
       user.accessCodeIssued = false;
@@ -123,6 +130,7 @@ export async function changePassword(actor: Actor, previous: string, next: strin
         $set: {
           passwordHash: hash,
           mustChangePassword: false,
+          canSkipPasswordChange: false,
           sharedCredential: false,
           accessCodeIssued: false,
           suggestPasswordChange: false,
@@ -135,5 +143,24 @@ export async function changePassword(actor: Actor, previous: string, next: strin
     check(result.modifiedCount, "Session expired; sign in again", 401);
     await record(session, actor, "CHANGE_PASSWORD", "User", user._id);
     return { signInRequired: true };
+  });
+}
+export async function skipPasswordChange(actor: Actor) {
+  return transaction(async (session) => {
+    const result = await User.updateOne(
+      {
+        _id: actor.id,
+        sessionVersion: actor.sessionVersion,
+        isActive: true,
+        archivedAt: null,
+        mustChangePassword: true,
+        canSkipPasswordChange: true,
+      },
+      { $set: { mustChangePassword: false, canSkipPasswordChange: false, suggestPasswordChange: false } },
+      { session },
+    );
+    check(result.modifiedCount, "Password setup cannot be skipped. Refresh the page to continue.", 403);
+    await record(session, actor, "SKIP_PASSWORD_CHANGE", "User", actor.id);
+    return { skipped: true };
   });
 }
