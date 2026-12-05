@@ -18,6 +18,8 @@ export type LensInput = {
   bezel: number;
   /** Glass thickness, in CSS pixels: how far the ray travels before it lands. */
   thickness: number;
+  /** Gentle background magnification; foreground text is never distorted. */
+  magnification?: number;
 };
 
 /**
@@ -65,16 +67,18 @@ function roundRectDistance(x: number, y: number, w: number, h: number, r: number
 /**
  * Build the displacement map for one element. It is rendered at the element's
  * aspect ratio (capped in resolution) and stretched back over the pane, so the
- * bezel sits exactly on every edge. Only the rim band is computed: the interior
- * stays neutral grey, which is where the glass is flat and nothing bends.
+ * bezel sits exactly on every edge. A gentle centre magnification is combined
+ * with the curved rim, matching the clear-lens treatment in the reference.
  */
-export function buildLensMap({ width, height, radius, bezel, thickness }: LensInput) {
+export function buildLensMap({ width, height, radius, bezel, thickness, magnification = 1.1 }: LensInput) {
   const ratio = Math.min(1, 900 / Math.max(width, height));
   const w = Math.max(8, Math.round(width * ratio));
   const h = Math.max(8, Math.round(height * ratio));
   const band = Math.max(2, bezel * ratio);
   const r = Math.max(0, Math.min(radius * ratio, Math.min(w, h) / 2));
   const { shifts, max } = lensCurve(bezel, thickness);
+  const zoom = 1 / Math.max(1, Math.min(1.3, magnification)) - 1;
+  const maximumShift = max + Math.max(width, height) * Math.abs(zoom) / 2;
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
@@ -93,18 +97,24 @@ export function buildLensMap({ width, height, radius, bezel, thickness }: LensIn
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const inward = -distance(x + 0.5, y + 0.5);
-      if (inward <= 0 || inward >= band) continue;
-      const gx = distance(x + 1.5, y + 0.5) - distance(x - 0.5, y + 0.5);
-      const gy = distance(x + 0.5, y + 1.5) - distance(x + 0.5, y - 0.5);
-      const length = Math.hypot(gx, gy) || 1;
-      const strength = shifts[Math.round((inward / band) * last)];
-      const offset = (strength * 127) / length;
+      if (inward <= 0) continue;
+      let dx = ((x + 0.5) / ratio - width / 2) * zoom;
+      let dy = ((y + 0.5) / ratio - height / 2) * zoom;
+      if (inward < band) {
+        const gx = distance(x + 1.5, y + 0.5) - distance(x - 0.5, y + 0.5);
+        const gy = distance(x + 0.5, y + 1.5) - distance(x + 0.5, y - 0.5);
+        const length = Math.hypot(gx, gy) || 1;
+        const shift = shifts[Math.round((inward / band) * last)] * max;
+        dx -= gx / length * shift;
+        dy -= gy / length * shift;
+      }
       const px = (y * w + x) * 4;
-      data[px] = Math.max(0, Math.min(255, Math.round(128 - gx * offset)));
-      data[px + 1] = Math.max(0, Math.min(255, Math.round(128 - gy * offset)));
+      const encodingScale = 127 / (maximumShift || 1);
+      data[px] = Math.max(0, Math.min(255, Math.round(128 + dx * encodingScale)));
+      data[px + 1] = Math.max(0, Math.min(255, Math.round(128 + dy * encodingScale)));
     }
   }
   context.putImageData(image, 0, 0);
-  return { href: canvas.toDataURL("image/png"), scale: Math.round(max * 10) / 10 };
+  // feDisplacementMap samples scale * (channel / 255 - .5), hence the factor of 2.
+  return { href: canvas.toDataURL("image/png"), scale: Math.round(maximumShift * 20) / 10 };
 }
-

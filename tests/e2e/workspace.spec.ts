@@ -42,6 +42,89 @@ test("invalid login shows generic feedback", async ({ page }) => {
   await login(page, "fictional.invalid", fixturePassword("invalid"));
   await expect(page.locator("form").getByRole("alert")).toContainText("Sign-in unsuccessful");
 });
+test("the sign-in endpoint requires a fresh, correctly answered CAPTCHA", async ({ request, baseURL }) => {
+  const csrf = await (await request.get("/api/auth/csrf")).json();
+  const submit = (captchaToken?: string, captchaAnswer?: string) =>
+    request.post("/api/auth/callback/credentials", {
+      headers: { origin: baseURL! },
+      form: {
+        csrfToken: csrf.csrfToken,
+        username: "qa.browse",
+        password: fixturePassword("qa.browse"),
+        callbackUrl: baseURL!,
+        json: "true",
+        ...(captchaToken && { captchaToken }),
+        ...(captchaAnswer && { captchaAnswer }),
+      },
+    });
+  expect((await (await submit()).json()).url).toContain("error=CredentialsSignin");
+  const response = await request.get("/api/auth/captcha");
+  expect(response.headers()["cache-control"]).toContain("no-store");
+  const first = (await response.json()).data;
+  const answer = String(first.challenge.match(/\d+/g).map(Number).reduce((a: number, b: number) => a + b));
+  expect((await (await submit(first.token, "999")).json()).url).toContain("error=CredentialsSignin");
+  expect((await (await submit(first.token, answer)).json()).url).toContain("error=CredentialsSignin");
+  expect((await (await request.get("/api/auth/session")).json()).actor).toBeUndefined();
+  const next = (await (await request.get("/api/auth/captcha")).json()).data;
+  const nextAnswer = String(next.challenge.match(/\d+/g).map(Number).reduce((a: number, b: number) => a + b));
+  expect((await (await submit(next.token, nextAnswer)).json()).url).not.toContain("error=");
+  expect((await (await request.get("/api/auth/session")).json()).actor.role).toBe("STUDENT");
+});
+test("CAPTCHA retries recover from a loading failure and a wrong answer", async ({ page }) => {
+  await page.route("**/api/auth/captcha", (route) => route.abort(), { times: 1 });
+  await page.goto("/login");
+  const feedback = page.locator("form").getByRole("alert");
+  await expect(feedback).toContainText("Verification is unavailable");
+  const signIn = page.getByRole("button", { name: "Sign in", exact: true });
+  await expect(signIn).toBeDisabled();
+  await page.getByRole("button", { name: "New question", exact: true }).click();
+  await answerLoginCaptcha(page);
+  await expect(feedback).toHaveCount(0);
+  await page.getByLabel("Username or college email").fill("qa.browse");
+  await page.getByLabel("Password", { exact: true }).fill(fixturePassword("qa.browse"));
+  await page.getByLabel("Verification answer", { exact: true }).fill("999");
+  const refreshed = page.waitForResponse("**/api/auth/captcha");
+  await signIn.click();
+  await refreshed;
+  await expect(feedback).toContainText("Sign-in unsuccessful");
+  await expect(page.getByLabel("Verification answer", { exact: true })).toHaveValue("");
+  await expect(page.getByLabel("Password", { exact: true })).toHaveValue(fixturePassword("qa.browse"));
+  await answerLoginCaptcha(page);
+  await signIn.click();
+  await expect(page).toHaveURL(/student\/dashboard$/);
+});
+test("expired questions explain the failure and keep the entered credentials", async ({ page }) => {
+  await page.route(
+    "**/api/auth/captcha",
+    async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      body.data.expiresAt = Date.now() + 2000;
+      await route.fulfill({ response, json: body });
+    },
+    { times: 1 },
+  );
+  await page.goto("/login");
+  await page.getByLabel("Username or college email").fill("qa.browse");
+  await page.getByLabel("Password", { exact: true }).fill(fixturePassword("qa.browse"));
+  await answerLoginCaptcha(page);
+  await expect(page.getByRole("status").filter({ hasText: "question has expired" })).toBeVisible({
+    timeout: 10_000,
+  });
+  let attempts = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/auth/callback/credentials") attempts++;
+  });
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.locator("form").getByRole("alert")).toContainText("verification question expired");
+  expect(attempts).toBe(0);
+  await expect(page.getByLabel("Username or college email")).toHaveValue("qa.browse");
+  await expect(page.getByLabel("Password", { exact: true })).toHaveValue(fixturePassword("qa.browse"));
+  await page.getByRole("button", { name: "New question", exact: true }).click();
+  await answerLoginCaptcha(page);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/student\/dashboard$/);
+});
 test("the sign-in password and class code can be revealed independently", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Have a class access code?" }).click();

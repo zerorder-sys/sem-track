@@ -12,7 +12,7 @@ Statuses: 200 success, 201 created, 400 malformed JSON/current credential error,
 |---|---|---|
 | GET | `/health` | DB ping plus initialized admin; no academic records. |
 | GET/POST | `/auth/*` | Auth.js providers, CSRF, credentials callback, session and sign-out. UI uses `signIn("credentials", ...)`. |
-| GET | `/auth/captcha` | Issues a short-lived signed login challenge: `{challenge:"What is 4 + 5?",token}`. Credentials sign-in must include `captchaToken` and `captchaAnswer`; a missing, wrong or expired answer fails with the same generic sign-in error. |
+| GET | `/auth/captcha` | Issues a five-minute signed login challenge: `{challenge:"What is 4 + 5?",token,expiresAt}` (`expiresAt` is epoch milliseconds). Credentials sign-in must include `captchaToken` and `captchaAnswer`; a missing, wrong, reused or expired challenge fails with the same generic sign-in error. The UI detects expiry, explains it and refreshes the question before submitting credentials. Authentic challenges are consumed once even for a wrong answer. The token contains an answer verifier, not the answer; single-use state is shared in MongoDB and removed by TTL. |
 | GET | `/auth/me` | Current validated actor; allowed during forced rotation. |
 | POST | `/auth/change-password` | `{currentPassword,newPassword}`. Changes hash, revokes every session, requires sign-in. |
 | POST | `/auth/skip-password-change` | `{skip:true}`. Completes optional first-login setup for the authenticated initial administrator or newly created student. Keeps the current password and session; persists the choice. Reset-required accounts cannot skip. |

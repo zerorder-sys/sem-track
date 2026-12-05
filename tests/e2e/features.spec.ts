@@ -96,6 +96,41 @@ for (const role of ["admin", "student"] as const) {
   });
 }
 
+test("glass optics restore after quality changes and respect reduced transparency", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (entry) => {
+    if (entry.type() === "error") errors.push(entry.text());
+  });
+  await login(page, "qa.browse");
+  await expect(page).toHaveURL(/student\/dashboard$/);
+  const surface = page.locator(".stat").first();
+  await expect(surface).toBeVisible();
+  await page.getByRole("button", { name: "Appearance settings" }).click();
+  const settings = page.getByRole("dialog", { name: "Appearance", exact: true });
+  const quality = settings.getByRole("group", { name: "Graphics quality" });
+  const backdrop = () => surface.evaluate((element) => getComputedStyle(element).backdropFilter);
+  await quality.getByRole("button", { name: "High", exact: true }).click();
+  await expect.poll(backdrop).toContain('url("#lg-lens-');
+  await quality.getByRole("button", { name: "Balanced", exact: true }).click();
+  await expect.poll(backdrop).not.toContain("url(");
+  await quality.getByRole("button", { name: "High", exact: true }).click();
+  await expect.poll(backdrop).toContain('url("#lg-lens-');
+  await settings.getByRole("switch", { name: /Reduce transparency/ }).click();
+  await expect.poll(backdrop).toBe("none");
+  await expect(settings).toHaveCSS("backdrop-filter", "none");
+  await settings.getByRole("switch", { name: /Reduce transparency/ }).click();
+  await expect.poll(backdrop).toContain('url("#lg-lens-');
+  await settings.getByRole("switch", { name: /Reduce motion/ }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced");
+  await settings.getByRole("button", { name: "Close", exact: true }).click();
+  await page.reload();
+  await expect(surface).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced");
+  await expect.poll(backdrop).toContain('url("#lg-lens-');
+  expect(errors).toEqual([]);
+});
+
 test("student preferences, calculator, notices, theme and logout persist correctly", async ({
   page,
   browser,
@@ -143,7 +178,11 @@ test("student preferences, calculator, notices, theme and logout persist correct
       student.locator(".metric-line").filter({ hasText: "Estimated semester GPA" }).locator("strong"),
     ).toHaveText("9");
     expect((await data(student, "/api/student/marks")).items).toEqual(before.items);
-    await student.getByRole("button", { name: "Toggle light or dark theme" }).click();
+    await student.getByRole("button", { name: "Appearance settings" }).click();
+    await student
+      .getByRole("dialog", { name: "Appearance", exact: true })
+      .getByRole("button", { name: "Light", exact: true })
+      .click();
     await expect(student.locator("html")).toHaveAttribute("data-theme", "light");
     await student.reload();
     await expect(student.locator("html")).toHaveAttribute("data-theme", "light");
@@ -188,12 +227,18 @@ test("autosave, bulk submission, verification, corrections, official results and
     await student.getByRole("dialog").getByRole("button", { name: "Submit 3 assessment(s)" }).click();
     await expect(cards.getByText("SUBMITTED", { exact: true })).toHaveCount(3);
     await page.goto("/admin/verification");
-    await page.getByRole("searchbox", { name: "Search" }).fill("qa.workflow");
+    const filtered = page.waitForResponse(
+      (r) => new URL(r.url()).pathname === "/api/admin/marks" &&
+        new URL(r.url()).searchParams.get("q") === "QA workflow",
+    );
+    await page.getByRole("searchbox", { name: "Search" }).fill("QA workflow");
+    expect((await filtered).status()).toBe(200);
     const selected = page.getByRole("checkbox", { name: /^Select QA workflow / });
     await expect(selected).toHaveCount(3);
     for (const checkbox of await selected.all()) await checkbox.check();
     await page.getByRole("button", { name: "Verify selected (3)" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Confirm", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(selected).toHaveCount(0);
     await student.reload();
     await expect(cards.getByText("VERIFIED", { exact: true })).toHaveCount(3);
@@ -247,7 +292,12 @@ test("autosave, bulk submission, verification, corrections, official results and
     }
 
     await page.goto("/admin/marks");
-    await page.getByRole("searchbox", { name: "Search" }).fill("qa.workflow");
+    const searched = page.waitForResponse(
+      (r) => new URL(r.url()).pathname === "/api/admin/marks" &&
+        new URL(r.url()).searchParams.get("q") === "QA workflow",
+    );
+    await page.getByRole("searchbox", { name: "Search" }).fill("QA workflow");
+    expect((await searched).status()).toBe(200);
     await page
       .getByRole("combobox", { name: "Review QA workflow Series 1", exact: true })
       .selectOption("Official result");

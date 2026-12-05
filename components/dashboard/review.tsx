@@ -17,7 +17,12 @@ export function AdminMarks({ verification = false }: { verification?: boolean })
     [filters, setFilters] = useState<FilterMap>({}),
     [pg, page] = useState(1),
     [selected, setSelected] = useState<MarkRow[]>([]);
-  const [dialog, setDialog] = useState<{ kind: string; row?: MarkRow; request?: Item } | null>(null);
+  const [dialog, setDialog] = useState<{
+    kind: string;
+    row?: MarkRow;
+    rows?: MarkRow[];
+    request?: Item;
+  } | null>(null);
   const list = useResource<{ items: MarkRow[]; total: number; limit: number }>(
     tab === "marks"
       ? "/api/admin/marks" +
@@ -42,7 +47,7 @@ export function AdminMarks({ verification = false }: { verification?: boolean })
     const r = dialog.row;
     if (dialog.kind === "Bulk verify")
       await api("/api/admin/marks/bulk-verify", "POST", {
-        items: selected.map((r) => ({ id: r.markId, version: r.version })),
+        items: dialog.rows!.map((r) => ({ id: r.markId, version: r.version })),
       });
     else if (dialog.request)
       await api(`/api/admin/correction-requests/${dialog.request._id}/review`, "POST", {
@@ -165,7 +170,10 @@ export function AdminMarks({ verification = false }: { verification?: boolean })
             search
           />
           <div className="toolbar">
-            <Button disabled={!selected.length} onClick={() => setDialog({ kind: "Bulk verify" })}>
+            <Button
+              disabled={!selected.length}
+              onClick={() => setDialog({ kind: "Bulk verify", rows: [...selected] })}
+            >
               Verify selected ({selected.length})
             </Button>
           </div>
@@ -232,7 +240,9 @@ export function AdminMarks({ verification = false }: { verification?: boolean })
           description={
             dialog.row
               ? `${dialog.row.studentName} · ${dialog.row.subject} · ${dialog.row.examinationName}`
-              : "Review the selected records before confirming."
+              : dialog.rows
+                ? `Verify ${dialog.rows.length} selected assessment(s).`
+                : "Review the selected records before confirming."
           }
         >
           {dialog.kind === "History" ? (

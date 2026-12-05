@@ -5,6 +5,7 @@ import { MongoMemoryReplSet } from "mongodb-memory-server";
 import { bootstrap } from "@/services/bootstrap";
 import { connect } from "@/lib/db";
 import { authenticate, temporaryPassword } from "@/lib/security";
+import { consumeLoginCaptcha, createLoginCaptcha } from "@/lib/captcha";
 import { liveActor } from "@/lib/auth";
 import { authorize } from "@/lib/permissions";
 import { exampleAssessment, exampleScheme } from "@/lib/example-scheme";
@@ -147,6 +148,20 @@ describe.sequential("replica-set workflows", () => {
     const resetAuth = await authenticate("manager.two", reset.temporaryPassword!, "unit");
     const resetActor = (await liveActor(resetAuth!.id, resetAuth!.sessionVersion))!;
     expect(resetActor).toMatchObject({ mustChangePassword: true, canSkipPasswordChange: false });
+  });
+  it("consumes CAPTCHA challenges once, including wrong answers and concurrent requests", async () => {
+    const first = createLoginCaptcha();
+    const answer = String(first.challenge.match(/\d+/g)!.map(Number).reduce((a, b) => a + b));
+    const attempts = await Promise.all([
+      consumeLoginCaptcha(first.token, answer),
+      consumeLoginCaptcha(first.token, answer),
+    ]);
+    expect(attempts.filter(Boolean)).toHaveLength(1);
+    expect(await consumeLoginCaptcha(first.token, answer)).toBe(false);
+    const second = createLoginCaptcha();
+    const nextAnswer = String(second.challenge.match(/\d+/g)!.map(Number).reduce((a, b) => a + b));
+    expect(await consumeLoginCaptcha(second.token, "999")).toBe(false);
+    expect(await consumeLoginCaptcha(second.token, nextAnswer)).toBe(false);
   });
   it("creates department, curriculum, semester, class, subject and three exam definitions", async () => {
     const dept = ids(await saveCatalog(admin, "departments", { name: "Synthetic department", code: "TST" }));

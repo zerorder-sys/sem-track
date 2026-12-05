@@ -1,8 +1,12 @@
 import { createLoginCaptcha } from "@/lib/captcha";
-import { success } from "@/lib/http";
+import { failure, success } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 
 export function GET() {
-  return success(createLoginCaptcha());
+  try {
+    return success(createLoginCaptcha());
+  } catch (error) {
+    return failure(error);
+  }
 }

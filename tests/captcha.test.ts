@@ -17,13 +17,20 @@ describe("login captcha", () => {
     expect(verifyLoginCaptcha(token, "not-a-number")).toBe(false);
     expect(verifyLoginCaptcha(token, "")).toBe(false);
     expect(verifyLoginCaptcha(`${token}x`, answer)).toBe(false);
+    expect(verifyLoginCaptcha(`${token}.`, answer)).toBe(false);
     expect(verifyLoginCaptcha(token, answer.padStart(4, "0"))).toBe(false);
+    const [encoded, signature] = token.split(".");
+    const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
+    expect(payload).not.toHaveProperty("answer");
+    payload.expiresAt += 60000;
+    const changed = Buffer.from(JSON.stringify(payload)).toString("base64url");
+    expect(verifyLoginCaptcha(`${changed}.${signature}`, answer)).toBe(false);
   });
   it("rejects an expired challenge", () => {
     vi.useFakeTimers();
     const { challenge, token } = createLoginCaptcha();
     const answer = answerFor(challenge);
-    vi.setSystemTime(Date.now() + 5 * 60 * 1000 + 1);
+    vi.setSystemTime(Date.now() + 5 * 60 * 1000);
     expect(verifyLoginCaptcha(token, answer)).toBe(false);
   });
   it("rejects malformed tokens and missing input", () => {

@@ -4,6 +4,7 @@ import { Plus, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { GlassSwitch } from "./glass";
 import {
+  DEFAULT_WALLPAPER,
   WALLPAPERS,
   applyPrefs,
   defaultPrefs,
@@ -63,7 +64,7 @@ export function Appearance() {
   }, [prefs]);
 
   const custom = prefs.wallCustom;
-  const active: WallpaperId = prefs.wallpaper === "custom" && !custom ? "aurora" : prefs.wallpaper;
+  const active: WallpaperId = prefs.wallpaper === "custom" && !custom ? DEFAULT_WALLPAPER : prefs.wallpaper;
   const image = { "--wall-image": custom ? `url("${custom}")` : "none" } as CSSProperties;
 
   async function upload(picked: File | undefined) {
@@ -223,7 +224,7 @@ export function Appearance() {
                   className="icon-btn glass-clear"
                   aria-label="Remove uploaded wallpaper"
                   title="Remove uploaded wallpaper"
-                  onClick={() => update({ wallCustom: null, wallpaper: "aurora" })}
+                  onClick={() => update({ wallCustom: null, wallpaper: DEFAULT_WALLPAPER })}
                 >
                   <Trash2 size={14} />
                 </button>

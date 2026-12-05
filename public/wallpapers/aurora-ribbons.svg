@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1200" viewBox="0 0 1920 1200" fill="none">
+  <title>Aurora ribbons</title>
+  <desc>Original cyan, violet and coral light ribbons on a deep indigo background.</desc>
+  <defs>
+    <linearGradient id="night" x1="210" y1="0" x2="1760" y2="1200" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#12182e"/>
+      <stop offset=".48" stop-color="#071220"/>
+      <stop offset="1" stop-color="#020a14"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0" cy="0" r="1" gradientTransform="translate(1350 370) rotate(110) scale(810 940)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#244577" stop-opacity=".64"/>
+      <stop offset="1" stop-color="#14223d" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="violet" x1="500" y1="-50" x2="1710" y2="710" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#342b6e"/>
+      <stop offset=".34" stop-color="#7865bd"/>
+      <stop offset=".56" stop-color="#c29ad9"/>
+      <stop offset=".68" stop-color="#6a59a9"/>
+      <stop offset="1" stop-color="#161d3d"/>
+    </linearGradient>
+    <linearGradient id="silk" x1="1020" y1="340" x2="1530" y2="920" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#102635"/>
+      <stop offset=".23" stop-color="#19687b"/>
+      <stop offset=".47" stop-color="#49bfca"/>
+      <stop offset=".52" stop-color="#9be5df"/>
+      <stop offset=".59" stop-color="#328d9f"/>
+      <stop offset=".83" stop-color="#143a56"/>
+      <stop offset="1" stop-color="#071b33"/>
+    </linearGradient>
+    <linearGradient id="coral" x1="1720" y1="470" x2="910" y2="1330" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1b1f42"/>
+      <stop offset=".28" stop-color="#746388"/>
+      <stop offset=".48" stop-color="#d3989f"/>
+      <stop offset=".52" stop-color="#efb6a4"/>
+      <stop offset=".64" stop-color="#8a627d"/>
+      <stop offset="1" stop-color="#1c2442"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="350" y1="1000" x2="1850" y2="180" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#5376b5" stop-opacity="0"/>
+      <stop offset=".38" stop-color="#8ad7df" stop-opacity=".6"/>
+      <stop offset=".68" stop-color="#d7f9ed" stop-opacity=".95"/>
+      <stop offset="1" stop-color="#9cc2df" stop-opacity=".16"/>
+    </linearGradient>
+    <linearGradient id="falloff" x1="0" y1="600" x2="1920" y2="600" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#040a17" stop-opacity=".6"/>
+      <stop offset=".45" stop-color="#040a17" stop-opacity=".15"/>
+      <stop offset="1" stop-color="#040a17" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#night)" d="M0 0h1920v1200H0z"/>
+  <path fill="url(#halo)" d="M0 0h1920v1200H0z"/>
+  <path d="M440-180C620 110 1160-65 1300 180c128 224-253 322-214 514 31 153 416 253 990 109V546c-354 144-664 119-705-1-43-128 244-244 156-439C1457-48 1133-79 1060-180H440Z" fill="url(#violet)" opacity=".8"/>
+  <path d="M528-120C705 121 1178-14 1290 190c117 214-251 306-211 500 37 176 439 256 964 125" stroke="#d6bff3" stroke-opacity=".35" stroke-width="2"/>
+  <path d="M-190 1320C55 950 543 1059 858 762c224-211 190-411 510-491 231-58 470-13 691-228v363c-250 140-433 72-637 157-197 82-224 284-458 411-307 167-619 62-844 346H-190Z" fill="url(#silk)"/>
+  <path d="M-113 1286C145 983 555 1042 864 759c225-206 192-408 506-487 233-59 471-17 688-227" stroke="url(#rim)" stroke-width="3"/>
+  <path d="M54 1203C289 982 596 1007 892 771c213-170 224-379 504-452 226-58 440-29 637-194" stroke="#b5f2ed" stroke-opacity=".22" stroke-width="1.4"/>
+  <path d="M132 1185C363 990 635 983 925 785c225-154 230-359 486-421 221-54 412-28 611-166" stroke="#abeced" stroke-opacity=".18" stroke-width="1.4"/>
+  <path d="M2110 470c-201 173-433 163-599 350-170 191-282 204-479 253-163 40-233 93-301 227h401c51-85 82-120 232-166 260-80 290-255 470-335 112-51 216-69 276-104V470Z" fill="url(#coral)" opacity=".9"/>
+  <path d="M2079 508c-198 156-408 151-571 316-184 187-294 204-475 251-144 38-236 90-302 225" stroke="#f4c6bc" stroke-opacity=".52" stroke-width="2"/>
+  <path d="M2011 610c-205 132-361 126-511 290-162 177-250 181-420 233" stroke="#e9bac2" stroke-opacity=".18" stroke-width="1.3"/>
+  <path d="M-110 605c343-273 563-177 791-333 103-71 153-189 124-382" stroke="#8796db" stroke-opacity=".17" stroke-width="2"/>
+  <path d="M-100 626c342-273 570-169 805-337 111-80 171-206 149-399" stroke="#a5b4e8" stroke-opacity=".1"/>
+  <path fill="url(#falloff)" d="M0 0h1920v1200H0z"/>
+</svg>

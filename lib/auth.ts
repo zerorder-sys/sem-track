@@ -1,6 +1,6 @@
 import type { NextAuthOptions } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
-import { verifyLoginCaptcha } from "./captcha";
+import { consumeLoginCaptcha } from "./captcha";
 import { authenticate } from "./security";
 import { connect } from "./db";
 import { User } from "@/models";
@@ -59,7 +59,7 @@ export const authOptions: NextAuthOptions = {
               .trim()
           : "local";
         const details = credentials as Record<string, unknown> | undefined;
-        if (!verifyLoginCaptcha(details?.captchaToken, details?.captchaAnswer)) return null;
+        if (!(await consumeLoginCaptcha(details?.captchaToken, details?.captchaAnswer))) return null;
         return authenticate(
           details?.username,
           details?.password,

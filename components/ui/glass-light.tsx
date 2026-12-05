@@ -1,54 +1,78 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { glassSelector } from "@/lib/glass-dom";
 
 /**
- * Moves the specular highlight toward the pointer on any [data-glass] surface.
- * One delegated listener, one rAF write, no React state: the variables feed the
- * `background` of the glass overlay, so only paint work happens on move.
+ * Rotates a restrained reflection around the rim of a glass surface.
+ * The centre stays clear; a single CSSOM update avoids React hydration changes.
  */
 export function GlassLight() {
+  const styles = useRef<HTMLStyleElement>(null);
   useEffect(() => {
     if (window.matchMedia("(pointer: coarse)").matches) return;
+    const sheet = styles.current?.sheet;
+    if (!sheet) return;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)"),
+      transparency = window.matchMedia("(prefers-reduced-transparency: reduce)");
     let frame = 0;
     let active: HTMLElement | null = null;
-    let rect = { left: 0, top: 0 };
     let x = 0;
     let y = 0;
 
+    const reset = () => {
+      active = null;
+      while (sheet.cssRules.length) sheet.deleteRule(0);
+    };
+    const disabled = () =>
+      document.documentElement.dataset.quality === "low" ||
+      document.documentElement.dataset.motion === "reduced" ||
+      document.documentElement.dataset.appearance === "reduced" ||
+      motion.matches ||
+      transparency.matches;
     const paint = () => {
       frame = 0;
-      active?.style.setProperty("--pointer-x", `${x.toFixed(1)}px`);
-      active?.style.setProperty("--pointer-y", `${y.toFixed(1)}px`);
+      if (!active?.isConnected || disabled()) {
+        reset();
+        return;
+      }
+      const selector = glassSelector(active);
+      if (!selector) return;
+      const rect = active.getBoundingClientRect();
+      const angle = Math.atan2(y - rect.top - rect.height / 2, x - rect.left - rect.width / 2) * 180 / Math.PI + 90;
+      while (sheet.cssRules.length) sheet.deleteRule(0);
+      sheet.insertRule(`${selector} {
+        --glass-light-angle: ${angle.toFixed(1)}deg;
+      }`);
     };
 
     const move = (event: PointerEvent) => {
-      if (document.documentElement.dataset.quality === "low") return;
+      if (disabled()) {
+        reset();
+        return;
+      }
       const target = event.target as Element | null;
       const surface = target?.closest<HTMLElement>("[data-glass]") ?? null;
       if (!surface) {
-        if (active) {
-          active.style.removeProperty("--pointer-x");
-          active.style.removeProperty("--pointer-y");
-          active = null;
-        }
+        reset();
         return;
       }
-      if (surface !== active) {
-        active = surface;
-        const box = surface.getBoundingClientRect();
-        rect = { left: box.left, top: box.top };
-      }
-      x = event.clientX - rect.left;
-      y = event.clientY - rect.top;
+      active = surface;
+      x = event.clientX;
+      y = event.clientY;
       if (!frame) frame = window.requestAnimationFrame(paint);
     };
 
     window.addEventListener("pointermove", move, { passive: true });
+    window.addEventListener("blur", reset);
+    document.documentElement.addEventListener("pointerleave", reset);
     return () => {
       window.removeEventListener("pointermove", move);
+      window.removeEventListener("blur", reset);
+      document.documentElement.removeEventListener("pointerleave", reset);
       if (frame) window.cancelAnimationFrame(frame);
+      reset();
     };
   }, []);
 
-  return null;
+  return <style ref={styles} data-glass-light="" />;
 }

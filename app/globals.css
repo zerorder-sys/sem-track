@@ -1612,22 +1612,20 @@ textarea::placeholder {
   --glass-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --glass-spring: cubic-bezier(0.34, 1.42, 0.64, 1);
   /* regular glass, dark theme */
-  --m-blur: 20px;
-  --m-sat: 175%;
+  --m-blur: 2px;
+  --m-sat: 125%;
   --m-bright: 1.03;
-  --m-tint: rgba(12, 18, 28, 0.33);
-  --m-sheen: 0.1;
+  --m-tint: rgba(12, 18, 28, 0.24);
+  --m-sheen: 0.035;
   --m-edge: rgba(255, 255, 255, 0.18);
   --m-shadow:
     0 26px 60px -34px rgba(0, 0, 0, 0.78), 0 3px 12px -8px rgba(0, 0, 0, 0.5);
   --m-pointer: 0.18;
-  --pointer-x: 50%;
-  --pointer-y: -12%;
-  --pointer-active: 0;
+  --glass-light-angle: -35deg;
 }
 [data-theme="light"] {
   --m-tint: rgba(255, 255, 255, 0.48);
-  --m-sheen: 0.7;
+  --m-sheen: 0.22;
   --m-edge: rgba(255, 255, 255, 0.95);
   --m-bright: 1.01;
   --m-shadow:
@@ -1636,16 +1634,16 @@ textarea::placeholder {
 }
 /* ---- materials ---- */
 .glass-clear {
-  --m-blur: 10px;
-  --m-tint: rgba(12, 18, 28, 0.13);
-  --m-sheen: 0.12;
+  --m-blur: 0.75px;
+  --m-tint: rgba(12, 18, 28, 0.1);
+  --m-sheen: 0.025;
   --m-edge: rgba(255, 255, 255, 0.3);
   --m-pointer: 0.26;
 }
 .glass-regular {
-  --m-blur: 20px;
-  --m-tint: rgba(12, 18, 28, 0.33);
-  --m-sheen: 0.1;
+  --m-blur: 2px;
+  --m-tint: rgba(12, 18, 28, 0.24);
+  --m-sheen: 0.035;
 }
 .glass-frosted {
   --m-blur: 30px;
@@ -1697,10 +1695,7 @@ textarea::placeholder {
   border: 1px solid var(--m-edge);
   -webkit-backdrop-filter: blur(var(--m-blur)) saturate(var(--m-sat)) brightness(var(--m-bright));
   backdrop-filter: blur(var(--m-blur)) saturate(var(--m-sat)) brightness(var(--m-bright));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.42),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.1),
-    var(--m-shadow);
+  box-shadow: var(--m-shadow);
   transition:
     transform 0.32s var(--glass-ease),
     box-shadow 0.32s var(--glass-ease),
@@ -1711,6 +1706,13 @@ textarea::placeholder {
 .panel,
 .login-card {
   --glass-radius: var(--glass-r-lg);
+}
+.login-card {
+  --m-blur: 1px;
+  --m-tint: rgba(9, 16, 28, 0.28);
+}
+[data-theme="light"] .login-card {
+  --m-tint: rgba(255, 255, 255, 0.6);
 }
 .table-panel {
   --glass-radius: var(--glass-r-lg);
@@ -1748,7 +1750,27 @@ textarea::placeholder {
   --m-blur: 26px;
   --m-tint: rgba(10, 16, 26, 0.4);
 }
-/* ---- layer 4-5: rim light and thickness ---- */
+/* One continuous rim. A transparent layout border avoids doubling the edge. */
+.liquid-glass,
+.panel,
+.login-card,
+.stat,
+.table-panel,
+.dialog-content,
+.mini-banner {
+  border-color: transparent;
+}
+/* The optical map uses circular corner arcs; the rim and clip use the same geometry. */
+.liquid-glass,
+.panel,
+.login-card,
+.stat,
+.dialog-content,
+.mini-banner,
+.glass-floating,
+.bottom-nav {
+  corner-shape: round;
+}
 .liquid-glass::before,
 .panel::before,
 .login-card::before,
@@ -1760,14 +1782,17 @@ textarea::placeholder {
   position: absolute;
   inset: 0;
   border-radius: inherit;
+  corner-shape: inherit;
   padding: 1px;
-  background: linear-gradient(
-    152deg,
-    rgba(255, 255, 255, 0.62) 0%,
-    rgba(255, 255, 255, 0.1) 24%,
-    rgba(255, 255, 255, 0.06) 52%,
-    rgba(255, 255, 255, 0.16) 76%,
-    rgba(255, 255, 255, 0.4) 100%
+  background: conic-gradient(
+    from var(--glass-light-angle),
+    rgba(228, 247, 255, 0.56),
+    rgba(219, 237, 255, 0.1) 65deg,
+    rgba(224, 237, 255, 0.06) 125deg,
+    rgba(183, 231, 245, 0.25) 180deg,
+    rgba(219, 237, 255, 0.06) 235deg,
+    rgba(219, 237, 255, 0.1) 295deg,
+    rgba(228, 247, 255, 0.56)
   );
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
@@ -1786,15 +1811,16 @@ textarea::placeholder {
 [data-theme="light"] .table-panel::before,
 [data-theme="light"] .dialog-content::before,
 [data-theme="light"] .mini-banner::before {
-  background: linear-gradient(
-    152deg,
-    #ffffff 0%,
-    rgba(255, 255, 255, 0.5) 22%,
-    rgba(120, 145, 165, 0.16) 54%,
-    rgba(255, 255, 255, 0.85) 100%
+  background: conic-gradient(
+    from var(--glass-light-angle),
+    rgba(255, 255, 255, 0.98),
+    rgba(255, 255, 255, 0.38) 70deg,
+    rgba(58, 90, 124, 0.18) 155deg,
+    rgba(255, 255, 255, 0.55) 235deg,
+    rgba(255, 255, 255, 0.98)
   );
 }
-/* layer 4: pointer-following specular reflection + inner depth */
+/* A quiet, fixed surface finish instead of a spotlight over the content. */
 .liquid-glass::after,
 .panel::after,
 .login-card::after,
@@ -1806,33 +1832,23 @@ textarea::placeholder {
   position: absolute;
   inset: 0;
   border-radius: inherit;
+  corner-shape: inherit;
   pointer-events: none;
-  background:
-    radial-gradient(
-      120% 85% at var(--pointer-x) var(--pointer-y),
-      rgba(255, 255, 255, calc(var(--m-pointer) * (0.28 + var(--pointer-active) * 0.72))),
-      transparent 58%
-    ),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.06), transparent 18%, transparent 82%, rgba(0, 0, 0, 0.08));
-  opacity: 0.95;
-  transition: background 0.24s var(--glass-ease);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.025),
+    transparent 20%,
+    transparent 80%,
+    rgba(0, 0, 0, 0.035)
+  );
 }
 /* ---- interaction ---- */
-[data-glass] {
-  --pointer-active: 0;
-}
-[data-glass]:hover {
-  --pointer-active: 1;
-}
 [data-glass="interactive"] {
   will-change: transform;
 }
 [data-glass="interactive"]:hover {
   transform: translateY(-2px);
-  border-color: var(--line-strong);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.5),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.12),
     0 34px 70px -34px rgba(0, 0, 0, 0.85),
     0 6px 18px -12px rgba(0, 0, 0, 0.55);
 }
@@ -2106,7 +2122,7 @@ textarea:focus {
   border-radius: var(--glass-r-sm);
 }
 .mini-banner {
-  border-color: rgba(255, 255, 255, 0.2);
+  border-color: transparent;
 }
 /* ---- quality levels ---- */
 [data-quality="balanced"] .panel,
@@ -2728,7 +2744,7 @@ textarea:focus {
       rgba(255, 255, 255, calc(var(--m-sheen) * 0.55)) 100%
     ),
     var(--m-tint);
-  border-top-color: color-mix(in srgb, var(--accent) 45%, var(--m-edge));
+  border-top-color: transparent;
 }
 @media (max-width: 800px) {
   /* Floating pill navigation instead of a full-width bar. */
@@ -2833,11 +2849,8 @@ textarea:focus {
   background: color-mix(in srgb, var(--bg) 42%, transparent);
 }
 
-/* ---- wallpaper presets ---------------------------------------------------
-   Original compositions of soft light fields rather than photographs: they
-   scale to any aspect ratio, stay crisp on retina panels and switch palette
-   with the theme, so no second asset has to be downloaded.
-   ------------------------------------------------------------------------- */
+/* The default's distinct ribbon edges make optical displacement visible.
+   The original vector asset stays local, sharp and still at every screen size. */
 .wall-surface {
   background-repeat: no-repeat;
   background-position: center;
@@ -2845,15 +2858,10 @@ textarea:focus {
   background-color: var(--bg);
 }
 .wall-surface[data-wallpaper="aurora"] {
-  background-image:
-    linear-gradient(112deg, transparent 34%, rgba(255, 255, 255, 0.07) 45%, transparent 56%),
-    radial-gradient(120% 100% at 78% -12%, rgba(34, 211, 238, 0.42), transparent 58%),
-    radial-gradient(95% 85% at 4% 2%, rgba(99, 102, 241, 0.46), transparent 62%),
-    radial-gradient(80% 70% at 58% 100%, rgba(14, 165, 233, 0.26), transparent 62%),
-    radial-gradient(70% 60% at 76% 86%, rgba(34, 211, 238, 0.16), transparent 64%),
-    radial-gradient(62% 55% at 26% 68%, rgba(99, 102, 241, 0.18), transparent 66%),
-    radial-gradient(90% 80% at 52% 48%, rgba(56, 189, 248, 0.12), transparent 72%),
-    linear-gradient(160deg, #0b1424 0%, #070b16 55%, #05080f 100%);
+  background-image: url("/wallpapers/aurora-ribbons.svg");
+}
+.wall-surface[data-wallpaper="azure"] {
+  background-image: url("/wallpapers/azure-flow.svg");
 }
 .wall-surface[data-wallpaper="midnight"] {
   background-image:
@@ -2897,13 +2905,15 @@ textarea:focus {
 }
 
 /* Light theme: pearl, silver and ice-blue instead of ink and cyan. */
+[data-theme="light"] .wall-surface[data-wallpaper="azure"] {
+  background-image:
+    linear-gradient(120deg, rgba(239, 248, 255, 0.86), rgba(222, 240, 252, 0.7)),
+    url("/wallpapers/azure-flow.svg");
+}
 [data-theme="light"] .wall-surface[data-wallpaper="aurora"] {
   background-image:
-    linear-gradient(112deg, transparent 32%, rgba(255, 255, 255, 0.7) 44%, transparent 58%),
-    radial-gradient(120% 100% at 80% -10%, rgba(125, 211, 252, 0.68), transparent 60%),
-    radial-gradient(95% 85% at 2% 4%, rgba(196, 181, 253, 0.62), transparent 64%),
-    radial-gradient(80% 70% at 58% 100%, rgba(186, 230, 253, 0.68), transparent 62%),
-    linear-gradient(160deg, #fdfeff 0%, #eef5fc 55%, #e7f0f9 100%);
+    linear-gradient(120deg, rgba(245, 249, 255, 0.87), rgba(231, 242, 252, 0.68)),
+    url("/wallpapers/aurora-ribbons.svg");
 }
 [data-theme="light"] .wall-surface[data-wallpaper="midnight"] {
   background-image:
@@ -3132,3 +3142,20 @@ select option:disabled {
   color: #7d8d99;
 }
 
+/* Opaque materials apply to floating controls as well as content panes. */
+:root:is([data-appearance="reduced"], [data-quality="low"])
+  :is(.liquid-glass, .panel, .stat, .table-panel, .login-card, .dialog-content, .mini-banner, .glass-floating, .bottom-nav, .sidebar, .topbar, .tabs) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: var(--bg-2);
+}
+:root[data-motion="reduced"] [data-glass="interactive"]:is(:hover, :active) {
+  transform: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root :is(.liquid-glass, .panel, .stat, .table-panel, .login-card, .dialog-content, .mini-banner, .glass-floating, .bottom-nav, .sidebar, .topbar, .tabs) {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: var(--bg-2);
+  }
+}

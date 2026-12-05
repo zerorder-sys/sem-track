@@ -14,6 +14,15 @@ A private academic workspace for KTU B.Tech students and their institution. SemT
 - **Exports:** private CSV, Excel XLSX and PDF, with the selected scope, institution, generation time and academic statistics. Students only receive their own records.
 - **Interface:** default dark theme, optional light theme, collapsible sidebar, mobile navigation, self-hosted Inter, accessible dialogs and an installable PWA. The only offline-cached document is a public connection fallback.
 
+### Appearance
+
+The default **Azure Flow** wallpaper uses layered blue waves to reveal the glass refraction.
+Open **Appearance settings** to choose a wallpaper, upload one, change theme, or adjust graphics quality.
+High quality uses a size-matched SVG lens in Chromium: gentle background magnification, a curved
+refractive edge and a single rim reflection. Other browsers use the translucent CSS material.
+Reduced transparency gives opaque surfaces; reduced motion disables interactive movement.
+The wallpapers are self-hosted and require no external image service.
+
 ## Local setup
 
 Use **Node.js 24.15.0** (the Render pin), npm, and a MongoDB replica set. Atlas works locally; Render is not required. A standalone `mongod` cannot run the multi-document transactions used here.
@@ -35,7 +44,7 @@ npm run bootstrap:admin
 npm run dev
 ```
 
-Open **http://localhost:3000** and sign in. Sign-in includes a short arithmetic verification check; its signed challenge expires after five minutes and a fresh question is issued after a failed attempt. On first login, the initial administrator and newly created students can **Change password** or **Skip for now** to open their dashboard. Skipping is saved to the account and keeps the current password; **Settings → Change password** remains available later. Academic APIs become available after either choice. An administrator-initiated password reset still requires a change. There is no public signup or default admin login. A deployment containing only an admin correctly shows empty academic records.
+Open **http://localhost:3000** and sign in. Sign-in includes a short arithmetic verification check; its signed, single-use challenge expires after five minutes and a fresh question is issued after a failed attempt. No CAPTCHA provider or extra API keys are needed. On first login, the initial administrator and newly created students can **Change password** or **Skip for now** to open their dashboard. Skipping is saved to the account and keeps the current password; **Settings → Change password** remains available later. Academic APIs become available after either choice. An administrator-initiated password reset still requires a change. There is no public signup or default admin login. A deployment containing only an admin correctly shows empty academic records.
 
 ### Environment
 
@@ -103,7 +112,7 @@ Creates one clearly labelled demonstration department/batch/class, S1, three exa
 6. Deploy. `/api/health` returns 200 only with a reachable database and an initialized active administrator. If bootstrap fails, verify Atlas access, replica-set connectivity and privileges in the service logs.
 7. Open the generated HTTPS URL and log in. Choose **Change password** or **Skip for now** on the first-login screen; the password can also be changed later in Settings. Remove the initial-password environment value after initialization. Import students and configure the academic semesters.
 
-`render.yaml` is a single dynamic Node web service. No build-time DB connection, paid API key, email provider or persistent Render disk is used. Atlas owns persistent data. The Blueprint uses `autoDeployTrigger: 'off'`; change to `commit` for every push or `checksPass` after GitHub checks, then sync the Blueprint. See the [Blueprint specification](https://render.com/docs/blueprint-spec) and [free service restrictions](https://render.com/docs/free).
+`render.yaml` is a single dynamic Node web service. Its build installs the lockfile dependencies, runs ESLint and creates the production build with TypeScript checks. No build-time DB connection, paid API key, email provider or persistent Render disk is used. Atlas owns persistent data. The Blueprint uses `autoDeployTrigger: 'off'`; change to `commit` for every push or `checksPass` after GitHub checks, then sync the Blueprint. See the [Blueprint specification](https://render.com/docs/blueprint-spec) and [free service restrictions](https://render.com/docs/free).
 
 **Operational limits:** the free web service can spin down after inactivity, incur cold starts, and is subject to workspace quotas, resource limits and service restrictions. Atlas free-tier capacity and backup features are limited. Do not assume an availability SLA, fixed latency, or point-in-time recovery on free plans. Use a supported backup process and prove a restore before storing real academic records.
 

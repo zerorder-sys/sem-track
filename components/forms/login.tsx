@@ -14,25 +14,38 @@ const loginSchema = z.object({
   username: z.string().trim().min(1, "Enter your username"),
   password: z.string().min(1, "Enter your password"),
   accessCode: z.string().optional(),
-  captchaAnswer: z.string().trim().regex(/^\d{1,3}$/, "Enter the number shown"),
+  captchaAnswer: z.string().trim().regex(/^\d{1,3}$/, "Enter the answer to the question"),
 });
-type Challenge = { question: string; token: string };
+type Challenge = { question: string; token: string; expiresAt: number };
 const unavailable = "Verification is unavailable. Request a new question and try again.";
+const expired = "Your verification question expired. Please answer the new question and sign in again.";
 async function requestCaptcha(signal?: AbortSignal): Promise<Challenge> {
   const response = await fetch("/api/auth/captcha", { cache: "no-store", signal }),
     payload = (await response.json()) as {
       success?: boolean;
-      data?: { challenge?: string; token?: string };
+      data?: { challenge?: string; token?: string; expiresAt?: number };
     };
-  if (!response.ok || !payload.success || !payload.data?.challenge || !payload.data.token)
+  if (
+    !response.ok ||
+    !payload.success ||
+    !payload.data?.challenge ||
+    !payload.data.token ||
+    typeof payload.data.expiresAt !== "number" ||
+    !Number.isFinite(payload.data.expiresAt)
+  )
     throw new Error("Captcha unavailable");
-  return { question: payload.data.challenge, token: payload.data.token };
+  return {
+    question: payload.data.challenge,
+    token: payload.data.token,
+    expiresAt: payload.data.expiresAt,
+  };
 }
 export function LoginForm() {
   const router = useRouter();
   const [code, setCode] = useState(false),
     [error, setError] = useState(""),
     [captcha, setCaptcha] = useState<Challenge | null>(null),
+    [expiredToken, setExpiredToken] = useState<string | null>(null),
     [captchaError, setCaptchaError] = useState(""),
     [captchaLoading, setCaptchaLoading] = useState(true);
   const loadCaptcha = useCallback(async () => {
@@ -48,13 +61,23 @@ export function LoginForm() {
     }
   }, []);
   useEffect(() => {
+    if (!captcha) return;
+    const timer = window.setTimeout(
+      () => setExpiredToken(captcha.token),
+      Math.max(0, captcha.expiresAt - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [captcha]);
+  useEffect(() => {
     const controller = new AbortController();
     requestCaptcha(controller.signal).then(
       (challenge) => {
+        if (controller.signal.aborted) return;
         setCaptcha(challenge);
         setCaptchaLoading(false);
       },
       () => {
+        if (controller.signal.aborted) return;
         setCaptcha(null);
         setCaptchaError(unavailable);
         setCaptchaLoading(false);
@@ -73,8 +96,14 @@ export function LoginForm() {
       className="stack"
       onSubmit={handleSubmit(async (data) => {
         setError("");
-        if (!captcha) {
+        if (captchaLoading || !captcha) {
           setError(unavailable);
+          return;
+        }
+        if (expiredToken === captcha.token) {
+          setError(expired);
+          resetField("captchaAnswer");
+          await loadCaptcha();
           return;
         }
         try {
@@ -86,7 +115,9 @@ export function LoginForm() {
           });
           if (!result?.ok || result.error) {
             setError(
-              "Sign-in unsuccessful. Check your credentials, verification answer and access code, or try again later.",
+              expiredToken === captcha.token
+                ? expired
+                : "Sign-in unsuccessful. Check your credentials, verification answer and access code, or try again later.",
             );
             resetField("captchaAnswer");
             await loadCaptcha();
@@ -128,6 +159,11 @@ export function LoginForm() {
         />
         {errors.captchaAnswer && <small>{errors.captchaAnswer.message}</small>}
       </label>
+      {captcha && expiredToken === captcha.token && !captchaLoading && (
+        <p role="status" className="muted">
+          This verification question has expired. Choose New question to continue.
+        </p>
+      )}
       <button
         className="link-btn start"
         type="button"
@@ -135,7 +171,7 @@ export function LoginForm() {
           resetField("captchaAnswer");
           void loadCaptcha();
         }}
-        disabled={captchaLoading}
+        disabled={captchaLoading || isSubmitting}
       >
         <RefreshCw size={14} className={captchaLoading ? "spin" : undefined} />
         New question

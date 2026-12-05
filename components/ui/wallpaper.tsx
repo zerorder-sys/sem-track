@@ -1,6 +1,6 @@
 "use client";
 import { useLayoutEffect, useRef } from "react";
-import { PREFS_EVENT, readPrefs, type Prefs } from "@/lib/glass-prefs";
+import { DEFAULT_WALLPAPER, PREFS_EVENT, readPrefs, type Prefs } from "@/lib/glass-prefs";
 
 /**
  * The environment layer: one fixed, full-viewport surface behind the whole app.
@@ -15,7 +15,7 @@ export function Wallpaper() {
     if (!node) return;
 
     const paint = (prefs: Prefs) => {
-      const id = prefs.wallpaper === "custom" && !prefs.wallCustom ? "aurora" : prefs.wallpaper;
+      const id = prefs.wallpaper === "custom" && !prefs.wallCustom ? DEFAULT_WALLPAPER : prefs.wallpaper;
       node.dataset.wallpaper = id;
       node.style.setProperty("--wall-brightness", String(prefs.wallBrightness));
       node.style.setProperty("--wall-blur", `${prefs.wallBlur}px`);
@@ -37,5 +37,5 @@ export function Wallpaper() {
     };
   }, []);
 
-  return <div ref={layer} className="wallpaper wall-surface" data-wallpaper="aurora" aria-hidden="true" />;
+  return <div ref={layer} className="wallpaper wall-surface" data-wallpaper={DEFAULT_WALLPAPER} aria-hidden="true" />;
 }
