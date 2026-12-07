@@ -96,6 +96,37 @@ for (const role of ["admin", "student"] as const) {
   });
 }
 
+test("staff can read the class sheet; a student receives only their identified records", async ({ page, browser, baseURL }) => {
+  await login(page, "qa.admin");
+  await expect(page).toHaveURL(/admin\/dashboard$/);
+  await page.getByRole("link", { name: "Internal marks", exact: true }).click();
+  const rows = page.locator("tbody tr");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("QA workflow");
+  await expect(rows.first()).toContainText("Ab");
+  await page.getByLabel("Assessment sheet").selectOption({ label: "S1 · 2026–27 · Fixture classroom · Unidentified course" });
+  await page.getByRole("button", { name: "View sheet" }).click();
+  await expect(page.getByText("Staff only.", { exact: false })).toBeVisible();
+  const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
+  try {
+    const student = await context.newPage();
+    await login(student, "qa.browse");
+    await expect(student).toHaveURL(/student\/dashboard$/);
+    const response = await student.goto("/student/internal-marks");
+    const body = await response!.text();
+    expect(body).not.toContain("QA workflow");
+    expect(body).not.toContain("Unlabelled fixture");
+    await expect(student.getByText("Internal marks: 12.5 / 40")).toBeVisible();
+    await expect(student.getByText("Attendance: 87.5% (7/8)")).toBeVisible();
+    await student.getByText("Assessment breakdown", { exact: true }).click();
+    await expect(student.getByText("NA / 20", { exact: true })).toBeVisible();
+    await expect(student.getByText("0 / 15 · WT 0%")).toBeVisible();
+    expect(await student.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  } finally {
+    await context.close();
+  }
+});
+
 test("glass optics restore after quality changes and respect reduced transparency", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));

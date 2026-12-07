@@ -3,6 +3,7 @@ import { pageActor } from "@/lib/permissions";
 import { User } from "@/models";
 import { StudentOverview } from "@/components/dashboard/overview";
 import { StudentMarks } from "@/components/forms/student-marks";
+import { StudentInternalMarks } from "@/components/dashboard/internal-marks";
 import {
   Calculator,
   Notices,
@@ -24,6 +25,7 @@ export default async function StudentPage({ params }: { params: Promise<{ sectio
       />
     );
   if (section === "marks") return <StudentMarks />;
+  if (section === "internal-marks") return <StudentInternalMarks actor={actor} />;
   if (section === "results" || section === "semesters" || section === "backlogs")
     return <ResultsPage mode={section} />;
   if (section === "calculator") return <Calculator />;

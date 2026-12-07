@@ -10,6 +10,7 @@
     "start:render": "npm start",
     "bootstrap:admin": "tsx scripts/bootstrap-admin.ts",
     "import:cohort": "tsx scripts/import-cohort.ts",
+    "import:assessments": "tsx scripts/import-assessments.ts",
     "seed:demo": "tsx scripts/seed-demo.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",

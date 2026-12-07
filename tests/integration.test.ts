@@ -35,6 +35,8 @@ import type { Filters } from "@/lib/validation";
 import { provisionCohort, issueCodes } from "@/services/cohort";
 import { seedDemo } from "@/services/demo";
 import { createStaff, editStaff, staffAction } from "@/services/staff";
+import { importAssessmentSheets, staffAssessmentSheets, studentAssessmentSheets } from "@/services/assessment-sheets";
+import { assessmentFixture } from "./assessment-fixture";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -256,6 +258,37 @@ describe.sequential("replica-set workflows", () => {
     expect(await importCsv(admin, "students", { csv, commit: true })).toMatchObject({ created: 1 });
     expect(await importCsv(admin, "students", { csv })).toMatchObject({ valid: 0 });
     await expect(importCsv(admin, "students", { csv, commit: true })).rejects.toThrow("Resolve");
+  });
+  it("imports printed sheets atomically, binds rows by name, and preserves them on retry", async () => {
+    const setup = {
+      departmentCode: "TST", batchName: "Synthetic batch", className: "Test class",
+      semesterNumber: 1, academicYear: "2026–27",
+    };
+    const coded = assessmentFixture("Fictional Third");
+    const ambiguous = { ...assessmentFixture("Synthetic Learner"), key: "ambiguous" };
+    await expect(importAssessmentSheets({ ...setup, sheets: [coded, ambiguous] }, true))
+      .rejects.toThrow("No unique roster match");
+    expect((await staffAssessmentSheets(admin)).options).toHaveLength(0);
+    const pending = { ...coded, key: "unidentified", courseCode: null, courseName: null, maximum: null };
+    const file = { ...setup, sheets: [coded, pending] };
+    expect(await importAssessmentSheets(file, false)).toMatchObject({ newSheets: 2, rows: 2 });
+    expect((await staffAssessmentSheets(admin)).options).toHaveLength(0);
+    expect(await importAssessmentSheets(file, true)).toMatchObject({ newSheets: 2 });
+    expect(await importAssessmentSheets(file, true)).toMatchObject({ newSheets: 0, unchangedSheets: 2 });
+    expect(await AuditLog.countDocuments({ action: "IMPORT_ASSESSMENT_SHEET" })).toBe(2);
+    coded.rows[0].total = 13;
+    await expect(importAssessmentSheets(file, true)).rejects.toThrow("Existing sheet differs");
+    const stored = await staffAssessmentSheets(admin);
+    expect(stored.sheet?.rows[0].total).toBe(12.5);
+    const user = await User.findOne({ username: "import.three" }).orFail();
+    const owner = (await liveActor(String(user._id), user.sessionVersion))!;
+    await skipPasswordChange(owner);
+    const active = (await liveActor(owner.id, owner.sessionVersion))!;
+    const own = await studentAssessmentSheets(active);
+    expect(own).toHaveLength(1);
+    expect(own[0].rows[0]).toMatchObject({ studentId: user._id, roll: 9, total: 12.5 });
+    expect(await studentAssessmentSheets(student)).toEqual([]);
+    await expect(staffAssessmentSheets(active)).rejects.toMatchObject({ status: 403 });
   });
   it("uses null for a blank draft and rejects invalid, stale and cross-account writes", async () => {
     const exam = await Examination.findOne({ examinationType: "SERIES_1" }).orFail();

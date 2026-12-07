@@ -10,6 +10,8 @@ import { createStudent, skipPasswordChange } from "@/services/accounts";
 import { hashPassword } from "@/lib/security";
 import { User } from "@/models";
 import { fixturePassword } from "./credentials";
+import { assessmentFixture } from "../assessment-fixture";
+import { importAssessmentSheets } from "@/services/assessment-sheets";
 
 async function main() {
   const mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 }, binary: { version: "8.0.16" } });
@@ -103,6 +105,18 @@ async function main() {
     if (name === "shared")
       await User.updateOne({ _id: created._id }, { sharedCredential: true, suggestPasswordChange: true });
   }
+  const printed = assessmentFixture("QA browse");
+  const absent = { ...printed.rows[0], roll: 2, sourceName: "QA workflow", attended: null, held: null,
+    attendancePercent: null, total: null, absent: true, summary: null,
+    scores: printed.activities.map(() => ({ score: null, notation: null, percent: null })) };
+  await importAssessmentSheets({
+    departmentCode: "FDE", batchName: "Fixture Batch", className: "Fixture classroom",
+    semesterNumber: 1, academicYear: "2026–27",
+    sheets: [
+      { ...printed, rows: [...printed.rows, absent] },
+      { ...printed, key: "unidentified", courseCode: null, courseName: null, source: "Unlabelled fixture" },
+    ],
+  }, true);
   await mongoose.disconnect();
   const npm = process.env.npm_execpath;
   if (!npm) throw Error("Run the browser suite with npm run test:e2e");

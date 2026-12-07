@@ -92,6 +92,17 @@ on first login. The command preserves existing accounts and refuses to overwrite
 
 For the initially provisioned roster, configure the appropriate curriculum **before** assigning subjects. No verified KTU scheme is shipped.
 
+### College internal marks
+
+**Internal marks** shows the attendance, activity scores and totals printed on imported college sheets.
+Staff can select a class sheet. Students see only their own rows on sheets with an identified course.
+These records do not generate university grades or change the editable examination ledger.
+
+To import a prepared private assessment JSON file, run `npm run import:assessments -- <file>` to
+preview the roster matches, then append `--apply` to commit. Matching uses names within the specified
+class and explicit spelling aliases; printed roll numbers stay with the sheet. A conflict aborts the
+batch, and repeating an identical import leaves the existing records intact.
+
 ### Optional synthetic demonstration
 
 Against a **development** database with the admin already bootstrapped, set `ENABLE_DEMO_DATA=true`, then run:
