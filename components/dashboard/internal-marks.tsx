@@ -48,9 +48,9 @@ function Breakdown({ sheet, row }: { sheet: StudentSheet; row: AssessmentRow }) 
     </details>
   );
 }
-function SheetHeading({ sheet }: { sheet: StudentSheet }) {
+function SheetHeading({ sheet, table = false }: { sheet: StudentSheet; table?: boolean }) {
   return (
-    <header>
+    <header className={table ? "sheet-heading" : undefined}>
       <div className="eyebrow">{[sheet.term, sheet.className, sheet.courseCode].filter(Boolean).join(" / ")}</div>
       <h2>{sheet.courseName ?? sheet.courseCode ?? "Unidentified course"}</h2>
       <small>{sheet.source}{sheet.ltpCredits && ` · L-T-P Credits: ${sheet.ltpCredits}`}</small>
@@ -90,14 +90,14 @@ export async function StaffInternalMarks({ actor, selected }: { actor: Actor; se
       <Heading kicker="ADMINISTRATION / ACADEMIC RECORD" title="Internal marks"
         description="College assessment sheets, in printed roll-number order." />
       {options.length > 0 && (
-        <form className="toolbar" action="/admin/internal-marks" method="get">
-          <label>
+        <form className="toolbar sheet-toolbar" action="/admin/internal-marks" method="get">
+          <label className="sheet-picker">
             Assessment sheet
             <select name="sheet" defaultValue={sheet ? String(sheet._id) : ""}>
               {!sheet && <option value="">Select a sheet</option>}
               {options.map((s) => (
                 <option key={String(s._id)} value={String(s._id)}>
-                  {s.term} · {s.className} · {s.courseCode ?? "Unidentified course"}
+                  {s.courseCode ?? "Unidentified course"} · {s.term} · {s.className}
                 </option>
               ))}
             </select>
@@ -106,10 +106,10 @@ export async function StaffInternalMarks({ actor, selected }: { actor: Actor; se
         </form>
       )}
       {sheet ? (
-        <section className="table-panel stack">
-          <SheetHeading sheet={sheet} />
-          {!sheet.courseCode && <p>Staff only. The source does not identify the course.</p>}
-          <small>
+        <section className="table-panel">
+          <SheetHeading sheet={sheet} table />
+          {!sheet.courseCode && <p className="sheet-note">Staff only. The source does not identify the course.</p>}
+          <small className="sheet-summary">
             {sheet.rows.length} source rows
             {sheet.statistics && ` · Highest ${sheet.statistics.highest} · Lowest ${sheet.statistics.lowest} · Average ${sheet.statistics.average}`}
           </small>

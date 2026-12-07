@@ -104,7 +104,7 @@ test("staff can read the class sheet; a student receives only their identified r
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText("QA workflow");
   await expect(rows.first()).toContainText("Ab");
-  await page.getByLabel("Assessment sheet").selectOption({ label: "S1 · 2026–27 · Fixture classroom · Unidentified course" });
+  await page.getByLabel("Assessment sheet").selectOption({ label: "Unidentified course · S1 · 2026–27 · Fixture classroom" });
   await page.getByRole("button", { name: "View sheet" }).click();
   await expect(page.getByText("Staff only.", { exact: false })).toBeVisible();
   const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
