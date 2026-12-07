@@ -16,7 +16,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         </span>
       </div>
       <div className="login-layout">
-        <section className="login-story">
+        <section className="login-story panel">
           <div className="eyebrow">
             <i /> STUDENT INFORMATION SYSTEM
           </div>

@@ -20,6 +20,8 @@ export type LensInput = {
   thickness: number;
   /** Gentle background magnification; foreground text is never distorted. */
   magnification?: number;
+  /** Longest side of the map in pixels. Balanced uses a coarser map. */
+  resolution?: number;
 };
 
 /**
@@ -70,15 +72,17 @@ function roundRectDistance(x: number, y: number, w: number, h: number, r: number
  * bezel sits exactly on every edge. A gentle centre magnification is combined
  * with the curved rim, matching the clear-lens treatment in the reference.
  */
-export function buildLensMap({ width, height, radius, bezel, thickness, magnification = 1.1 }: LensInput) {
-  const ratio = Math.min(1, 900 / Math.max(width, height));
+export function buildLensMap({ width, height, radius, bezel, thickness, magnification = 1.1, resolution = 900 }: LensInput) {
+  const longestSide = Math.max(width, height);
+  const ratio = Math.min(1, resolution / longestSide);
   const w = Math.max(8, Math.round(width * ratio));
   const h = Math.max(8, Math.round(height * ratio));
   const band = Math.max(2, bezel * ratio);
   const r = Math.max(0, Math.min(radius * ratio, Math.min(w, h) / 2));
   const { shifts, max } = lensCurve(bezel, thickness);
-  const zoom = 1 / Math.max(1, Math.min(1.3, magnification)) - 1;
-  const maximumShift = max + Math.max(width, height) * Math.abs(zoom) / 2;
+  // Bound the centre shift to 24 CSS pixels, even on a very long class table.
+  const zoom = Math.max(1 / Math.max(1, Math.min(1.3, magnification)) - 1, -48 / longestSide);
+  const maximumShift = max + longestSide * Math.abs(zoom) / 2;
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;

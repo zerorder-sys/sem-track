@@ -18,8 +18,8 @@ A private academic workspace for KTU B.Tech students and their institution. SemT
 
 The default **Azure Flow** wallpaper uses layered blue waves to reveal the glass refraction.
 Open **Appearance settings** to choose a wallpaper, upload one, change theme, or adjust graphics quality.
-High quality uses a size-matched SVG lens in Chromium: gentle background magnification, a curved
-refractive edge and a single rim reflection. Other browsers use the translucent CSS material.
+Cards and sections keep the wallpaper sharp. In Chromium, a curved SVG lens bends the background
+at their edges; Balanced uses a smaller map than High. Other browsers use a clear, beveled CSS finish.
 Reduced transparency gives opaque surfaces; reduced motion disables interactive movement.
 The wallpapers are self-hosted and require no external image service.
 

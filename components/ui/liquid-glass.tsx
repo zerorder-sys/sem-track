@@ -3,10 +3,8 @@ import { useEffect, useRef } from "react";
 import { buildLensMap } from "@/lib/liquid-glass";
 import { glassSelector } from "@/lib/glass-dom";
 
-// Refraction target. Tables are excluded on purpose: their rows repaint on hover
-// and scroll, and a displacement-filtered backdrop can drop a frame there.
 const SELECTOR =
-  ".liquid-glass, .panel, .stat, .login-card, .dialog-content, .mini-banner, .glass-floating, .bottom-nav";
+  ".liquid-glass, .panel, .stat, .table-panel, .login-card, .orbit-art, .dialog-content, .mini-banner, .glass-floating, .tabs, .bottom-nav, .drawer-open .sidebar, .glass-toast";
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 type Pane = { key: string; selector: string };
@@ -68,10 +66,7 @@ export function LiquidGlass() {
     const syncRules = () => {
       const rules = [...panes.values()].map(({ key, selector }) => {
         const id = shared.get(key)!.filter.id;
-        const value = `blur(var(--m-blur)) saturate(var(--m-sat)) brightness(var(--m-bright)) url("#${id}")`;
-        return `:root[data-quality="high"]:not([data-appearance="reduced"]) ${selector} {
-          -webkit-backdrop-filter: ${value}; backdrop-filter: ${value};
-        }`;
+        return `${selector} { --glass-lens: url("#${id}"); }`;
       });
       const next = rules.join("\n");
       if (next === previousRules) return;
@@ -95,43 +90,36 @@ export function LiquidGlass() {
       if (!current) return;
       release(current.key);
       panes.delete(pane);
-      syncRules();
     };
 
     const attach = (pane: HTMLElement) => {
       if (stopped || !pane.isConnected) return;
-      if (
-        root.dataset.quality !== "high" ||
-        root.dataset.appearance === "reduced" ||
-        transparency.matches
-      ) {
+      const quality = root.dataset.quality;
+      if (quality === "low" || root.dataset.appearance === "reduced" || transparency.matches) {
         detach(pane);
         return;
       }
       const width = pane.offsetWidth;
       const height = pane.offsetHeight;
-      if (width < 56 || height < 56) {
+      if (width < 24 || height < 24) {
         detach(pane);
         return;
       }
-      const radius = parseFloat(getComputedStyle(pane).borderTopLeftRadius) || 0;
-      // Keep the bezel proportional to the pane, with sane bounds at both ends.
-      const bezel = Math.max(8, Math.min(30, Math.min(width, height) * 0.14));
-      const key = `${width}x${height}x${Math.round(radius)}x${Math.round(bezel)}`;
+      const radius = Math.min(parseFloat(getComputedStyle(pane).borderTopLeftRadius) || 0, width / 2, height / 2);
+      const bezel = Math.max(6, Math.min(36, Math.min(width, height) * 0.16));
+      const resolution = Math.min(quality === "balanced" ? 320 : 900, Math.max(width, height));
+      const key = `${width}x${height}x${radius}x${resolution}`;
       const selector = glassSelector(pane);
       if (!selector) return;
       const current = panes.get(pane);
       if (current?.key === key) {
-        if (current.selector !== selector) {
-          current.selector = selector;
-          syncRules();
-        }
+        current.selector = selector;
         return;
       }
 
       let entry = shared.get(key);
       if (!entry) {
-        const lens = buildLensMap({ width, height, radius, bezel, thickness: bezel * 1.2 });
+        const lens = buildLensMap({ width, height, radius, bezel, thickness: bezel * 1.45, resolution });
         if (!lens) return;
         const filter = createFilter(`lg-lens-${(sequence += 1)}`, lens.href, lens.scale, width, height);
         defs.append(filter);
@@ -141,7 +129,6 @@ export function LiquidGlass() {
       if (current) release(current.key);
       entry.refs += 1;
       panes.set(pane, { key, selector });
-      syncRules();
     };
 
     const resize = new ResizeObserver((entries) => {
@@ -153,6 +140,7 @@ export function LiquidGlass() {
           window.setTimeout(() => {
             timers.delete(pane);
             attach(pane);
+            syncRules();
           }, 180),
         );
       }
@@ -162,7 +150,7 @@ export function LiquidGlass() {
       // Route changes replace whole panes; drop the stale ones so their filter
       // references and observer entries do not accumulate over a session.
       observed.forEach((pane) => {
-        if (pane.isConnected) return;
+        if (pane.isConnected && pane.matches(SELECTOR)) return;
         resize.unobserve(pane);
         observed.delete(pane);
         window.clearTimeout(timers.get(pane));
@@ -176,6 +164,7 @@ export function LiquidGlass() {
           resize.observe(pane);
         }
       });
+      syncRules();
     };
 
     // Dialogs mount into a portal after the first paint, so new panes are picked

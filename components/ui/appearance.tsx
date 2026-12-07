@@ -125,7 +125,7 @@ export function Appearance() {
           ref={panel}
           role="dialog"
           aria-label="Appearance"
-          className="glass-floating glass-frosted appearance-panel"
+          className="glass-floating appearance-panel"
           data-glass
         >
           <div className="appearance-head">

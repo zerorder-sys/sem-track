@@ -96,7 +96,7 @@ for (const role of ["admin", "student"] as const) {
   });
 }
 
-test("staff can read the class sheet; a student receives only their identified records", async ({ page, browser, baseURL }) => {
+test("staff can read the class sheet; a student receives only their identified records", async ({ page, browser, baseURL }, info) => {
   await login(page, "qa.admin");
   await expect(page).toHaveURL(/admin\/dashboard$/);
   await page.getByRole("link", { name: "Internal marks", exact: true }).click();
@@ -104,6 +104,20 @@ test("staff can read the class sheet; a student receives only their identified r
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText("QA workflow");
   await expect(rows.first()).toContainText("Ab");
+  await expect(page.getByRole("option", { name: /FIX201 — Fixture internal assessment/ })).toHaveCount(1);
+  const table = page.locator(".table-panel");
+  await expect(table).toHaveCSS("backdrop-filter", "none");
+  await expect.poll(() => table.evaluate((el) => getComputedStyle(el, "::after").backdropFilter)).toContain('url("#lg-lens-');
+  await page.screenshot({ path: info.outputPath("staff-internal-marks.png") });
+  const view = rows.getByRole("button", { name: "View assessment breakdown for QA browse" });
+  await view.click();
+  const breakdown = page.getByRole("dialog", { name: "QA browse" });
+  await expect(breakdown.getByText("NA / 20", { exact: true })).toBeVisible();
+  await expect(breakdown.getByText("WT 0%", { exact: true })).toBeVisible();
+  await breakdown.getByRole("button", { name: "Close dialog" }).click();
+  await expect(view).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByLabel("Assessment sheet").selectOption({ label: "Unidentified course · S1 · 2026–27 · Fixture classroom" });
   await page.getByRole("button", { name: "View sheet" }).click();
   await expect(page.getByText("Staff only.", { exact: false })).toBeVisible();
@@ -122,6 +136,7 @@ test("staff can read the class sheet; a student receives only their identified r
     await expect(student.getByText("NA / 20", { exact: true })).toBeVisible();
     await expect(student.getByText("0 / 15 · WT 0%")).toBeVisible();
     expect(await student.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await student.screenshot({ path: info.outputPath("student-internal-marks-mobile.png") });
   } finally {
     await context.close();
   }
@@ -143,8 +158,12 @@ test("glass optics restore after quality changes and respect reduced transparenc
   const backdrop = () => surface.evaluate((element) => getComputedStyle(element).backdropFilter);
   await quality.getByRole("button", { name: "High", exact: true }).click();
   await expect.poll(backdrop).toContain('url("#lg-lens-');
+  expect(await backdrop()).not.toContain("blur(");
   await quality.getByRole("button", { name: "Balanced", exact: true }).click();
-  await expect.poll(backdrop).not.toContain("url(");
+  await expect.poll(backdrop).toContain('url("#lg-lens-');
+  expect(await backdrop()).not.toContain("blur(");
+  await quality.getByRole("button", { name: "Low", exact: true }).click();
+  await expect.poll(backdrop).toBe("none");
   await quality.getByRole("button", { name: "High", exact: true }).click();
   await expect.poll(backdrop).toContain('url("#lg-lens-');
   await settings.getByRole("switch", { name: /Reduce transparency/ }).click();

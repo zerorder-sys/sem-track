@@ -30,7 +30,7 @@ function glassData(interactive: SurfaceProps["interactive"]) {
 }
 
 export function LiquidGlass({
-  material = "regular",
+  material = "clear",
   radius,
   interactive,
   className,
@@ -51,7 +51,7 @@ export function LiquidGlass({
 }
 
 export function GlassCard({
-  material = "regular",
+  material = "clear",
   radius,
   interactive,
   className,
@@ -107,7 +107,7 @@ export function GlassInput({
   label,
   hint,
   error,
-  material = "frosted",
+  material = "clear",
   className,
   ...rest
 }: { label: string; hint?: string; error?: string; material?: GlassMaterial } & Omit<
@@ -142,7 +142,7 @@ export function GlassSearch({
 export function GlassSelect({
   label,
   options,
-  material = "frosted",
+  material = "clear",
   className,
   ...rest
 }: {
@@ -186,7 +186,7 @@ export function GlassTabs({
   items,
   value,
   onChange,
-  material = "frosted",
+  material = "clear",
   className,
 }: {
   label: string;
@@ -275,7 +275,7 @@ export function GlassProgress({
 
 export function GlassTable({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn("table-panel glass-solid", className)} data-glass="interactive">
+    <div className={cn("table-panel", className)} data-glass="interactive">
       <div className="table-wrap">{children}</div>
     </div>
   );
@@ -303,7 +303,7 @@ export function GlassFloatingMenu({
   ...rest
 }: { children: ReactNode } & Omit<ComponentPropsWithoutRef<"div">, "children">) {
   return (
-    <div className={cn("glass-floating glass-frosted", className)} data-glass {...rest}>
+    <div className={cn("glass-floating", className)} data-glass {...rest}>
       {children}
     </div>
   );
@@ -324,7 +324,7 @@ export function GlassDropdown({
         {label}
         <ChevronDown size={14} aria-hidden="true" />
       </summary>
-      <div className="glass-floating glass-frosted">{children}</div>
+      <div className="glass-floating">{children}</div>
     </details>
   );
 }
@@ -344,7 +344,7 @@ export function GlassToast() {
       position="bottom-right"
       closeButton
       richColors
-      toastOptions={{ className: "glass-toast glass-frosted" }}
+      toastOptions={{ className: "glass-toast" }}
     />
   );
 }

@@ -16,8 +16,6 @@
   --blob-4: #16cfa2;
   --blob-opacity: 0.6;
   /* ---- liquid glass ---- */
-  --glass-blur: 7px;
-  --glass-saturate: 195%;
   --glass-tint: rgba(14, 20, 30, 0.17);
   --glass-bg:
     linear-gradient(
@@ -76,8 +74,6 @@
   --blob-3: #ffa8c5;
   --blob-4: #8ce8c6;
   --blob-opacity: 0.7;
-  --glass-blur: 9px;
-  --glass-saturate: 170%;
   --glass-tint: rgba(255, 255, 255, 0.3);
   --glass-bg:
     linear-gradient(
@@ -552,17 +548,6 @@ textarea::placeholder {
   justify-content: space-between;
 }
 /* ---------------------------------- liquid glass ---------------------------------- */
-/* Frosted base for every glass surface: clear, saturated, slightly lifted. */
-.panel,
-.login-card,
-.stat,
-.dialog-content,
-.mini-banner,
-.orbit-art,
-.skip {
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.04);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.04);
-}
 /* The pane itself: clear tint, thin bright rim, inner specular bloom. */
 .panel,
 .login-card,
@@ -681,8 +666,6 @@ textarea::placeholder {
   box-shadow:
     inset 0 1px 0 var(--glass-edge),
     0 12px 26px -16px var(--accent-glow);
-  -webkit-backdrop-filter: blur(14px) saturate(150%);
-  backdrop-filter: blur(14px) saturate(150%);
 }
 .error {
   color: var(--danger) !important;
@@ -773,8 +756,6 @@ textarea::placeholder {
     radial-gradient(130% 80% at 14% 0%, rgba(255, 255, 255, 0.17), transparent 58%),
     radial-gradient(120% 90% at 100% 100%, var(--accent-soft), transparent 58%),
     var(--glass-bg);
-  -webkit-backdrop-filter: blur(7px) saturate(210%) brightness(1.06);
-  backdrop-filter: blur(7px) saturate(210%) brightness(1.06);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.8),
     inset 0 -1px 0 rgba(255, 255, 255, 0.3),
@@ -1293,17 +1274,36 @@ textarea::placeholder {
 .table-panel {
   padding: 0;
   overflow: hidden;
-  /* Tables repaint constantly (row hover, scroll). A backdrop pass there is what
-     makes a filtered list blank out, so the glass is painted instead: the
-     translucent tint over the ambient reads the same, and never drops a frame. */
-  background:
-    linear-gradient(
-      150deg,
-      rgba(255, 255, 255, 0.14),
-      rgba(255, 255, 255, 0.04) 46%,
-      rgba(255, 255, 255, 0.08)
-    ),
-    color-mix(in srgb, var(--bg) 62%, transparent);
+}
+/* ---------------------------------- internal marks ---------------------------------- */
+.sheet-controls {
+  padding: 18px 22px;
+  margin-bottom: 16px;
+}
+.sheet-controls-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.sheet-controls-head h2 {
+  font-size: 16px;
+  margin-bottom: 3px;
+}
+.sheet-controls-head small {
+  color: var(--muted);
+}
+.sheet-controls .sheet-toolbar {
+  margin: 0;
+  align-items: flex-end;
+}
+.sheet-controls .sheet-picker {
+  flex: 1 1 320px;
+  max-width: none;
+}
+.sheet-controls .sheet-toolbar .btn {
+  flex: 0 0 auto;
 }
 .sheet-heading {
   display: flex;
@@ -1311,11 +1311,16 @@ textarea::placeholder {
   gap: 6px;
   padding: 22px 22px 0;
 }
+.sheet-heading .eyebrow,
+.sheet-card .eyebrow {
+  margin-bottom: 0;
+}
 .sheet-heading h2 {
   margin: 0;
+  font-size: 22px;
 }
 .sheet-heading small,
-.sheet-summary {
+.sheet-card > header small {
   color: var(--muted);
 }
 .sheet-note {
@@ -1323,13 +1328,252 @@ textarea::placeholder {
   color: var(--muted);
   font-size: 12px;
 }
-.sheet-summary {
-  display: block;
-  padding: 8px 22px 16px;
+.sheet-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(94px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 14px 22px 18px;
 }
-.sheet-toolbar .sheet-picker {
-  flex: 1 1 280px;
-  max-width: 420px;
+.sheet-facts > div {
+  --glass-radius: 14px;
+  min-width: 0;
+  padding: 10px 12px;
+}
+.sheet-facts dt {
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.sheet-facts dd {
+  margin: 3px 0 0;
+  color: var(--text);
+  font-size: 20px;
+  line-height: 1.15;
+  font-weight: 620;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+}
+.sheet-facts > div:first-child dd {
+  color: var(--accent);
+}
+.sheet-table-wrap {
+  max-height: min(68vh, 820px);
+  border-top: 1px solid var(--line);
+}
+.table-wrap.sheet-table-wrap table {
+  width: 100%;
+  min-width: 620px;
+}
+.table-wrap.sheet-table-wrap thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.045), transparent),
+    var(--bg-2);
+}
+.sheet-table-wrap th.col-roll,
+.sheet-table-wrap td.col-roll {
+  width: 76px;
+}
+.sheet-table-wrap th.num,
+.sheet-table-wrap td.num {
+  text-align: right;
+}
+.sheet-table-wrap th.col-details,
+.sheet-table-wrap td.col-details {
+  width: 84px;
+  text-align: right;
+}
+.sheet-table-wrap tbody tr:last-child td {
+  border-bottom: 0;
+}
+.roll-number {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+  font: 600 10px/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.student-name {
+  font-weight: 560;
+}
+.attendance-cell,
+.score {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.score strong {
+  font-size: 13px;
+}
+.score small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.sheet-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 11px 22px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+}
+.details-button {
+  min-height: 30px;
+  padding: 5px 10px;
+  font-size: 11px;
+}
+.details-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 14px 0;
+}
+.details-summary > div {
+  --glass-radius: 10px;
+  min-width: 0;
+  padding: 9px 11px;
+}
+.details-summary dt {
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.details-summary dd {
+  margin: 3px 0 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.details-table {
+  margin: 14px 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.details-table th,
+.details-table td {
+  padding: 8px 10px;
+  font-size: 11px;
+}
+.details-table td:nth-child(2),
+.details-table th:nth-child(2) {
+  white-space: nowrap;
+}
+.details-table td:last-child,
+.details-table th:last-child {
+  text-align: right;
+}
+.details-note {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+.breakdown {
+  margin: 0;
+}
+.breakdown > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 3px 9px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 560;
+  white-space: nowrap;
+  cursor: pointer;
+  list-style: none;
+}
+.breakdown > summary::-webkit-details-marker {
+  display: none;
+}
+.breakdown > summary::after {
+  content: "+";
+  font-size: 12px;
+  line-height: 1;
+}
+.breakdown[open] > summary::after {
+  content: "−";
+}
+.breakdown dl {
+  margin: 6px 0 0;
+}
+.breakdown .list-item {
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 0;
+  font-size: 11px;
+}
+.breakdown .list-item dt {
+  color: var(--muted);
+  max-width: 65%;
+}
+.breakdown .list-item dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.breakdown > small {
+  display: block;
+  margin-top: 8px;
+  font-size: 10px;
+}
+.sheet-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.sheet-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.sheet-card h2 {
+  font-size: 20px;
+}
+.sheet-mark {
+  margin: 0;
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.sheet-mark strong {
+  color: var(--text);
+  font-size: clamp(25px, 2.8vw, 33px);
+  font-weight: 620;
+  letter-spacing: -0.055em;
+  font-variant-numeric: tabular-nums;
+}
+.sheet-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sheet-card .breakdown {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 .table-wrap {
   width: 100%;
@@ -1424,8 +1668,6 @@ textarea::placeholder {
   position: fixed;
   inset: 0;
   background: #03070dc4;
-  -webkit-backdrop-filter: blur(10px) saturate(120%);
-  backdrop-filter: blur(10px) saturate(120%);
   z-index: 30;
 }
 .dialog-content {
@@ -1441,8 +1683,6 @@ textarea::placeholder {
   background:
     radial-gradient(110% 80% at 100% 0%, var(--accent-soft), transparent 58%),
     var(--glass-bg);
-  -webkit-backdrop-filter: blur(10px) saturate(200%) brightness(1.05);
-  backdrop-filter: blur(10px) saturate(200%) brightness(1.05);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.7),
     inset 0 -1px 0 rgba(255, 255, 255, 0.24),
@@ -1638,57 +1878,56 @@ textarea::placeholder {
   --glass-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --glass-spring: cubic-bezier(0.34, 1.42, 0.64, 1);
   /* regular glass, dark theme */
-  --m-blur: 2px;
-  --m-sat: 125%;
-  --m-bright: 1.03;
-  --m-tint: rgba(12, 18, 28, 0.24);
+  --m-sat: 116%;
+  --m-bright: 0.94;
+  --m-tint: rgba(9, 19, 33, 0.24);
+  --floating-tint: rgba(9, 18, 31, 0.86);
   --m-sheen: 0.035;
   --m-edge: rgba(255, 255, 255, 0.18);
   --m-shadow:
     0 26px 60px -34px rgba(0, 0, 0, 0.78), 0 3px 12px -8px rgba(0, 0, 0, 0.5);
-  --m-pointer: 0.18;
+  --pane-bevel:
+    inset 1px 1px 1px rgb(226 249 255 / 30%),
+    inset -1px -1px 1px rgb(150 208 233 / 24%),
+    inset 3px 4px 6px -5px rgb(226 249 255 / 65%),
+    inset -3px -4px 6px -5px rgb(91 151 204 / 48%);
   --glass-light-angle: -35deg;
 }
 [data-theme="light"] {
-  --m-tint: rgba(255, 255, 255, 0.48);
-  --m-sheen: 0.22;
+  --m-tint: rgba(248, 252, 255, 0.34);
+  --floating-tint: rgba(246, 251, 255, 0.91);
+  --m-sheen: 0.12;
   --m-edge: rgba(255, 255, 255, 0.95);
   --m-bright: 1.01;
   --m-shadow:
     0 24px 50px -32px rgba(22, 50, 72, 0.38), 0 2px 8px -6px rgba(22, 50, 72, 0.2);
-  --m-pointer: 0.55;
 }
 /* ---- materials ---- */
 .glass-clear {
-  --m-blur: 0.75px;
   --m-tint: rgba(12, 18, 28, 0.1);
   --m-sheen: 0.025;
   --m-edge: rgba(255, 255, 255, 0.3);
-  --m-pointer: 0.26;
 }
 .glass-regular {
-  --m-blur: 2px;
   --m-tint: rgba(12, 18, 28, 0.24);
   --m-sheen: 0.035;
 }
 .glass-frosted {
-  --m-blur: 30px;
+  --glass-diffusion: blur(30px);
   --m-sat: 165%;
   --m-tint: rgba(9, 14, 22, 0.47);
   --m-sheen: 0.08;
 }
 .glass-solid {
-  --m-blur: 12px;
   --m-tint: rgba(9, 14, 21, 0.74);
   --m-sheen: 0.055;
   --m-edge: rgba(255, 255, 255, 0.13);
-  --m-pointer: 0.1;
 }
 [data-theme="light"] .glass-clear {
   --m-tint: rgba(255, 255, 255, 0.3);
 }
 [data-theme="light"] .glass-regular {
-  --m-tint: rgba(255, 255, 255, 0.48);
+  --m-tint: rgba(248, 252, 255, 0.34);
 }
 [data-theme="light"] .glass-frosted {
   --m-tint: rgba(255, 255, 255, 0.64);
@@ -1696,7 +1935,14 @@ textarea::placeholder {
 [data-theme="light"] .glass-solid {
   --m-tint: rgba(255, 255, 255, 0.84);
 }
-/* ---- layer 1-2-6: material body ---- */
+/* The SVG lens displaces only the backdrop. Without SVG support the clear
+   face and bevel still catch light, with no diffuse blur across the pane. */
+:is(.liquid-glass, .panel, .login-card, .stat, .table-panel, .dialog-content, .mini-banner,
+    .orbit-art, .tabs, .glass-floating, .bottom-nav, .sidebar, .glass-toast) {
+  --glass-lens: initial;
+  --pane-optics: var(--glass-lens,) var(--glass-diffusion,) saturate(var(--m-sat)) brightness(var(--m-bright));
+}
+/* ---- material body ---- */
 .liquid-glass,
 .panel,
 .login-card,
@@ -1719,9 +1965,9 @@ textarea::placeholder {
     ),
     var(--m-tint);
   border: 1px solid var(--m-edge);
-  -webkit-backdrop-filter: blur(var(--m-blur)) saturate(var(--m-sat)) brightness(var(--m-bright));
-  backdrop-filter: blur(var(--m-blur)) saturate(var(--m-sat)) brightness(var(--m-bright));
-  box-shadow: var(--m-shadow);
+  -webkit-backdrop-filter: var(--pane-optics);
+  backdrop-filter: var(--pane-optics);
+  box-shadow: var(--pane-bevel), var(--m-shadow);
   transition:
     transform 0.32s var(--glass-ease),
     box-shadow 0.32s var(--glass-ease),
@@ -1733,23 +1979,11 @@ textarea::placeholder {
 .login-card {
   --glass-radius: var(--glass-r-lg);
 }
-.login-card {
-  --m-blur: 1px;
-  --m-tint: rgba(9, 16, 28, 0.28);
-}
-[data-theme="light"] .login-card {
-  --m-tint: rgba(255, 255, 255, 0.6);
-}
 .table-panel {
   --glass-radius: var(--glass-r-lg);
-  --m-blur: 12px;
-  --m-tint: rgba(9, 14, 21, 0.74);
-  --m-sheen: 0.055;
-  --m-edge: rgba(255, 255, 255, 0.13);
-  --m-pointer: 0.1;
-}
-[data-theme="light"] .table-panel {
-  --m-tint: rgba(255, 255, 255, 0.84);
+  /* Keep the scrolling rows and sticky headers on an unfiltered layer. */
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 .stat {
   --glass-radius: var(--glass-r-md);
@@ -1759,13 +1993,7 @@ textarea::placeholder {
      fixed so they centre over the viewport instead of flowing down the page. */
   position: fixed;
   --glass-radius: var(--glass-r-xl);
-  --m-blur: 30px;
-  --m-sat: 165%;
-  --m-tint: rgba(9, 14, 22, 0.5);
-  --m-sheen: 0.08;
-}
-[data-theme="light"] .dialog-content {
-  --m-tint: rgba(255, 255, 255, 0.66);
+  --m-tint: var(--floating-tint);
 }
 .mini-banner,
 .orbit-art {
@@ -1773,8 +2001,6 @@ textarea::placeholder {
 }
 .tabs {
   --glass-radius: var(--glass-r-pill);
-  --m-blur: 26px;
-  --m-tint: rgba(10, 16, 26, 0.4);
 }
 /* One continuous rim. A transparent layout border avoids doubling the edge. */
 .liquid-glass,
@@ -1791,6 +2017,9 @@ textarea::placeholder {
 .panel,
 .login-card,
 .stat,
+.table-panel,
+.orbit-art,
+.tabs,
 .dialog-content,
 .mini-banner,
 .glass-floating,
@@ -1846,7 +2075,7 @@ textarea::placeholder {
     rgba(255, 255, 255, 0.98)
   );
 }
-/* A quiet, fixed surface finish instead of a spotlight over the content. */
+/* Keep reflections at the perimeter so they don't wash out the type. */
 .liquid-glass::after,
 .panel::after,
 .login-card::after,
@@ -1861,12 +2090,16 @@ textarea::placeholder {
   corner-shape: inherit;
   pointer-events: none;
   background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.025),
-    transparent 20%,
-    transparent 80%,
-    rgba(0, 0, 0, 0.035)
+    153deg,
+    rgb(209 246 255 / 9%),
+    transparent 12% 87%,
+    rgb(127 191 227 / 8%)
   );
+}
+.table-panel::after {
+  z-index: -1;
+  -webkit-backdrop-filter: var(--pane-optics);
+  backdrop-filter: var(--pane-optics);
 }
 /* ---- interaction ---- */
 [data-glass="interactive"] {
@@ -1875,6 +2108,7 @@ textarea::placeholder {
 [data-glass="interactive"]:hover {
   transform: translateY(-2px);
   box-shadow:
+    var(--pane-bevel),
     0 34px 70px -34px rgba(0, 0, 0, 0.85),
     0 6px 18px -12px rgba(0, 0, 0, 0.55);
 }
@@ -2050,8 +2284,8 @@ textarea:focus {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.08), transparent),
     color-mix(in srgb, var(--bg) 76%, transparent);
-  -webkit-backdrop-filter: blur(26px) saturate(180%);
-  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: var(--pane-optics);
+  backdrop-filter: var(--pane-optics);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.24),
     0 18px 40px -24px rgba(0, 0, 0, 0.8);
@@ -2059,9 +2293,7 @@ textarea:focus {
 /* ---- overlays ---- */
 .dialog-overlay,
 .drawer-overlay {
-  background: color-mix(in srgb, var(--bg) 62%, transparent);
-  -webkit-backdrop-filter: blur(16px) saturate(130%);
-  backdrop-filter: blur(16px) saturate(130%);
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
 }
 .dialog-content {
   animation: glass-enter 0.3s var(--glass-spring);
@@ -2151,14 +2383,6 @@ textarea:focus {
   border-color: transparent;
 }
 /* ---- quality levels ---- */
-[data-quality="balanced"] .panel,
-[data-quality="balanced"] .stat,
-[data-quality="balanced"] .table-panel,
-[data-quality="balanced"] .login-card,
-[data-quality="balanced"] .dialog-content {
-  --m-blur: 14px;
-  --m-sat: 160%;
-}
 [data-quality="low"] .panel,
 [data-quality="low"] .stat,
 [data-quality="low"] .table-panel,
@@ -2170,7 +2394,6 @@ textarea:focus {
 [data-quality="low"] .bottom-nav {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  --m-blur: 0px;
   --m-tint: rgba(10, 15, 22, 0.86);
 }
 [data-theme="light"][data-quality="low"] .panel,
@@ -2199,7 +2422,6 @@ textarea:focus {
 [data-appearance="reduced"] .login-card,
 [data-appearance="reduced"] .dialog-content,
 [data-appearance="reduced"] .mini-banner {
-  --m-blur: 0px;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   --m-tint: rgba(10, 15, 22, 0.92);
@@ -2242,6 +2464,7 @@ textarea:focus {
 /* ---- design-system primitives ---- */
 .glass-floating {
   position: absolute;
+  --m-tint: var(--floating-tint);
   border-radius: var(--glass-r-md);
   border: 1px solid var(--m-edge);
   background:
@@ -2252,8 +2475,8 @@ textarea:focus {
       rgba(255, 255, 255, calc(var(--m-sheen) * 0.7))
     ),
     var(--m-tint);
-  -webkit-backdrop-filter: blur(var(--m-blur)) saturate(var(--m-sat));
-  backdrop-filter: blur(var(--m-blur)) saturate(var(--m-sat));
+  -webkit-backdrop-filter: var(--pane-optics);
+  backdrop-filter: var(--pane-optics);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.4),
     inset 0 -1px 0 rgba(255, 255, 255, 0.08),
@@ -2500,8 +2723,8 @@ textarea:focus {
 [data-sonner-toast] {
   border-radius: var(--glass-r-sm) !important;
   border: 1px solid var(--m-edge) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(170%);
-  backdrop-filter: blur(20px) saturate(170%);
+  -webkit-backdrop-filter: var(--pane-optics);
+  backdrop-filter: var(--pane-optics);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
     0 24px 50px -28px rgba(0, 0, 0, 0.8) !important;
@@ -2537,9 +2760,8 @@ textarea:focus {
     background:
       linear-gradient(180deg, rgba(255, 255, 255, 0.08), transparent 26%),
       color-mix(in srgb, var(--bg) 74%, transparent);
-    /* Only the mobile drawer slides over real content, so only it keeps a blur. */
-    -webkit-backdrop-filter: blur(24px) saturate(170%);
-    backdrop-filter: blur(24px) saturate(170%);
+    -webkit-backdrop-filter: var(--pane-optics);
+    backdrop-filter: var(--pane-optics);
   }
   .drawer-open .sidebar {
     transform: none;
@@ -2578,8 +2800,6 @@ textarea:focus {
       var(--side);
     border-top: 1px solid var(--line);
     z-index: 15;
-    -webkit-backdrop-filter: blur(24px) saturate(170%);
-    backdrop-filter: blur(24px) saturate(170%);
   }
   .bottom-nav a,
   .bottom-nav button {
@@ -2715,6 +2935,47 @@ textarea:focus {
     max-width: none;
     flex-basis: 115px;
   }
+  .sheet-controls {
+    padding: 16px;
+  }
+  .sheet-controls .sheet-toolbar {
+    align-items: stretch;
+  }
+  .sheet-controls .sheet-picker {
+    flex-basis: 100%;
+  }
+  .sheet-controls .sheet-toolbar .btn {
+    width: 100%;
+  }
+  .sheet-heading {
+    padding: 18px 16px 0;
+  }
+  .sheet-heading h2 {
+    font-size: 20px;
+  }
+  .sheet-facts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 12px 16px 16px;
+  }
+  .sheet-facts > div {
+    padding: 8px;
+  }
+  .sheet-table-wrap {
+    max-height: 64svh;
+  }
+  .sheet-table-wrap th,
+  .sheet-table-wrap td {
+    padding: 10px 12px;
+  }
+  .sheet-foot {
+    padding: 11px 16px;
+  }
+  .sheet-cards {
+    grid-template-columns: 1fr;
+  }
+  .sheet-mark strong {
+    font-size: 28px;
+  }
   .mini-banner {
     align-items: flex-start;
     flex-direction: column;
@@ -2783,12 +3044,10 @@ textarea:focus {
     border-radius: var(--glass-r-pill);
     background:
       linear-gradient(180deg, rgba(255, 255, 255, 0.1), transparent 60%),
-      color-mix(in srgb, var(--bg) 72%, transparent);
+      var(--floating-tint);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.28),
       0 20px 44px -22px rgba(0, 0, 0, 0.85);
-    -webkit-backdrop-filter: blur(26px) saturate(180%);
-    backdrop-filter: blur(26px) saturate(180%);
   }
   .workspace {
     padding-bottom: 88px;
@@ -2796,7 +3055,7 @@ textarea:focus {
 }
 
 /* ---- dense table controls -------------------------------------------------
-   Row-level selects and mark inputs sit inside the solid table material, so
+   Row-level selects and mark inputs sit inside a glass table, so
    they get a compact geometry that keeps the grid calm and scannable. */
 .table-wrap td select,
 .table-wrap td input:not([type="checkbox"]) {
@@ -3170,7 +3429,8 @@ select option:disabled {
 
 /* Opaque materials apply to floating controls as well as content panes. */
 :root:is([data-appearance="reduced"], [data-quality="low"])
-  :is(.liquid-glass, .panel, .stat, .table-panel, .login-card, .dialog-content, .mini-banner, .glass-floating, .bottom-nav, .sidebar, .topbar, .tabs) {
+  :is(.liquid-glass, .panel, .stat, .table-panel, .login-card, .dialog-content, .mini-banner, .orbit-art, .glass-floating, .bottom-nav, .sidebar, .topbar, .tabs, .glass-toast) {
+  --pane-optics: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   background: var(--bg-2);
@@ -3179,7 +3439,8 @@ select option:disabled {
   transform: none;
 }
 @media (prefers-reduced-transparency: reduce) {
-  :root :is(.liquid-glass, .panel, .stat, .table-panel, .login-card, .dialog-content, .mini-banner, .glass-floating, .bottom-nav, .sidebar, .topbar, .tabs) {
+  :root :is(.liquid-glass, .panel, .stat, .table-panel, .login-card, .dialog-content, .mini-banner, .orbit-art, .glass-floating, .bottom-nav, .sidebar, .topbar, .tabs, .glass-toast) {
+    --pane-optics: none;
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
     background: var(--bg-2);

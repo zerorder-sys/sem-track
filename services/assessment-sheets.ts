@@ -69,7 +69,7 @@ type AssessmentSheet = Omit<InputSheet, "rows"> & {
   rows: AssessmentRow[];
 };
 export type StudentSheet = Omit<AssessmentSheet, "key" | "semesterId" | "classId" | "statistics">;
-type SheetOption = Pick<AssessmentSheet, "className" | "term" | "courseCode"> & { _id: Types.ObjectId };
+type SheetOption = Pick<AssessmentSheet, "className" | "term" | "courseCode" | "courseName"> & { _id: Types.ObjectId };
 async function collection() {
   const mongo = await connect();
   return mongo.connection.db!.collection<AssessmentSheet>("assessmentSheets");
@@ -185,7 +185,7 @@ export async function staffAssessmentSheets(actor: Actor, selected?: string) {
   authorize(actor, ["ADMIN", "MANAGER"]);
   const sheets = await collection();
   const options = await sheets.find<SheetOption>(
-    {}, { projection: { className: 1, term: 1, courseCode: 1 } },
+    {}, { projection: { className: 1, term: 1, courseCode: 1, courseName: 1 } },
   ).sort({ semesterId: -1, className: 1, courseCode: 1 }).toArray();
   const option = selected
     ? options.find((o) => String(o._id) === selected)
