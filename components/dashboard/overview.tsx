@@ -212,9 +212,10 @@ export function StudentOverview({
               <h2>Internal marks and attendance</h2>
             </div>
             <p className="panel-sub">
-              Marks stay on the maximum printed on the college sheet. A dash means the source does
-              not report that value; the semester examination stays pending until a verified ESE
-              mark exists.
+              Marks stay on the maximum printed on the college sheet. The printed internal total
+              applies the course weightings, so series marks are not added directly. A dash means the
+              source does not report that value; the semester examination stays pending until a
+              verified ESE mark exists.
             </p>
             <InternalTable courses={d.internals} scope="student" />
           </section>
@@ -425,9 +426,10 @@ export function AdminOverview({ analytics = false, reportsPath }: { analytics?: 
               <h2>Internal marks and attendance</h2>
             </div>
             <p className="panel-sub">
-              Marks stay on the maximum printed on the college sheet. Internal 1 and Internal 2 are
-              shown only when the source reports a series split; the semester examination stays
-              pending until a verified ESE mark exists.
+              Marks stay on the maximum printed on the college sheet. The printed internal total
+              applies the course weightings, so series marks are not added directly. Internal 1 and
+              Internal 2 are shown only when the source reports a series split; the semester
+              examination stays pending until a verified ESE mark exists.
             </p>
             <InternalTable courses={d.internals} scope="staff" />
           </section>
