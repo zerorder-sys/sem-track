@@ -279,7 +279,7 @@ export function StudentOverview({
     </>
   );
 }
-export function AdminOverview({ analytics = false }: { analytics?: boolean }) {
+export function AdminOverview({ analytics = false, reportsPath }: { analytics?: boolean; reportsPath: string }) {
   const [filters, setFilters] = useState<FilterMap>({});
   const {
     data: d,
@@ -293,7 +293,7 @@ export function AdminOverview({ analytics = false }: { analytics?: boolean }) {
         title={analytics ? "Class analytics" : "Administration overview"}
         description="Live academic records, verification activity and class performance."
       >
-        <Link className="btn btn-secondary" href="/admin/reports">
+        <Link className="btn btn-secondary" href={reportsPath}>
           <Layers size={15} /> Reports
         </Link>
       </Heading>

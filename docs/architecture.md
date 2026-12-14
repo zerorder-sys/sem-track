@@ -2,6 +2,13 @@
 
 SemTrack runs a single Next.js Node process with a reusable, bounded Mongoose pool (12 connections). Pages use a server-validated actor; custom APIs independently load that actor through Auth.js. No authorization decision depends on the sidebar, a URL parameter or a client-provided role.
 
+Encrypted JWTs are stored in HTTP-only cookies (`Secure` and host-prefixed on HTTPS). An absolute
+eight-hour deadline applies even when the session endpoint refreshes the cookie. Each request must
+match an active, unarchived account, its current `sessionVersion` and one of its ten most recent login
+IDs. Sign-out removes that login ID. Account-wide revocation and password changes advance the version.
+Staff page links include a separate random value that changes on each sign-in. It is never the login ID
+or a credential. Opening `/` resolves the current dashboard.
+
 ```text
 Department ── Class ── Batch ── CurriculumScheme(version)
                 │         └── Semester(S1…S8, year, scheme)

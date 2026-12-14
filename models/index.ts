@@ -74,6 +74,7 @@ const user = new Schema(
     mustChangePassword: flag,
     canSkipPasswordChange: off,
     sessionVersion: { type: Number, default: 1 },
+    loginIds: { type: [String], select: false, default: undefined },
     lastLoginAt: Date,
     goal: { type: Number, min: 0, max: 10, default: null, select: false },
     bootstrapKey: { type: String, select: false },

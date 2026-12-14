@@ -1,14 +1,11 @@
 import mongoose from "mongoose";
 import { ZodError } from "zod";
-import { origin } from "./env";
+import { apiError, privateHeaders, trustedRequest } from "./request-policy";
 import { Problem, check } from "./errors";
 import { authorize, currentActor } from "./permissions";
 import type { Actor, Role } from "@/types/session";
 
-export const privateHeaders = {
-  "Cache-Control": "private, no-store, max-age=0",
-  "X-Content-Type-Options": "nosniff",
-};
+export { privateHeaders };
 export function success(data: unknown, status = 200) {
   return Response.json({ success: true, data }, { status, headers: privateHeaders });
 }
@@ -33,10 +30,7 @@ export function failure(err: unknown) {
   } else {
     console.error("Request failed:", err instanceof Error ? err.name : "UnexpectedError");
   }
-  return Response.json(
-    { success: false, error: { code: status, message } },
-    { status, headers: privateHeaders },
-  );
+  return apiError(status, message);
 }
 export async function body(request: Request): Promise<unknown> {
   check(
@@ -71,8 +65,7 @@ export async function protectedRoute(
   allowChange = false,
 ) {
   try {
-    if (request.method !== "GET")
-      check(request.headers.get("origin") === origin(), "Invalid request origin", 403);
+    check(trustedRequest(request), "Invalid request origin", 403);
     const actor = authorize(await currentActor(), role, allowChange);
     const data = await fn(actor);
     return data instanceof Response ? data : success(data);

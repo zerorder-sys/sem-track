@@ -45,11 +45,23 @@ export async function authenticate(name: unknown, secret: unknown, network: stri
       !(await bcrypt.compare(accessCode, user.accessCodeHash)))
   )
     return null;
+  const loginId = randomBytes(16).toString("hex");
   const updated = await User.updateOne(
-    { _id: user._id, isActive: true, sessionVersion: user.sessionVersion },
-    { lastLoginAt: new Date() },
+    { _id: user._id, isActive: true, archivedAt: null, sessionVersion: user.sessionVersion },
+    {
+      $set: { lastLoginAt: new Date() },
+      // Bound the per-account list even when browsers close without signing out.
+      $push: { loginIds: { $each: [loginId], $slice: -10 } },
+    },
   );
-  return updated.matchedCount ? { id: user.id as string, sessionVersion: user.sessionVersion } : null;
+  if (!updated.matchedCount) return null;
+  return {
+    id: user.id as string,
+    sessionVersion: user.sessionVersion,
+    loginId,
+    // The navigation slug is independent of the session identifier and grants no access.
+    workspace: user.role === "STUDENT" ? undefined : randomBytes(16).toString("hex"),
+  };
 }
 export async function checkPreviousPassword(userId: string, previous: string, next: string, hash: string) {
   check(await quota(`change:${userId}`, 12), "Try again later", 429);

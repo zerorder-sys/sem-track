@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { getServerSession } from "next-auth";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { authOptions } from "./auth";
 import { Problem } from "./errors";
 import type { Actor, Role } from "@/types/session";
@@ -20,7 +20,19 @@ export async function pageActor(role?: Role | Role[], allowChange = false) {
   const actor = await currentActor();
   if (!actor) redirect("/login");
   if (actor.mustChangePassword && !allowChange) redirect("/change-password");
-  if (!permitted(actor.role, role))
-    redirect(actor.role === "STUDENT" ? "/student/dashboard" : "/admin/dashboard");
+  if (!permitted(actor.role, role)) redirect("/");
+  return actor;
+}
+
+export function workspaceBase(actor: Actor) {
+  if (actor.role === "STUDENT") return "/student/";
+  if (!actor.workspace || !permitted(actor.role, ["ADMIN", "MANAGER"])) notFound();
+  return `/w/${actor.workspace}/`;
+}
+
+export async function staffPageActor(workspace: string) {
+  const actor = await currentActor();
+  if (!actor || !permitted(actor.role, ["ADMIN", "MANAGER"]) || actor.workspace !== workspace) notFound();
+  if (actor.mustChangePassword) redirect("/change-password");
   return actor;
 }

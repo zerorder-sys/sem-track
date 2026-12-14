@@ -59,7 +59,7 @@ export function display(v: unknown) {
   if (typeof v === "object") return JSON.stringify(v, null, 2);
   return String(v);
 }
-export function AdminManager({ section }: { section: string }) {
+export function AdminManager({ section, reportsPath }: { section: string; reportsPath: string }) {
   const router = useRouter();
   const [resource, setResource] = useState(section),
     [filters, setFilters] = useState<FilterMap>({}),
@@ -71,7 +71,7 @@ export function AdminManager({ section }: { section: string }) {
     list = useResource<{ items: Item[]; total: number; limit: number }>(
       base + query({ ...filters, page, limit: 20 }),
     ),
-    opt = useResource<Options>("/api/admin/options");
+    opt = useResource<Options>(resource === "accounts" ? null : "/api/admin/options");
   const readonly = resource === "audit-logs" || resource === "offerings";
   function done(result: SaveResult) {
     setDialog(null);
@@ -97,7 +97,7 @@ export function AdminManager({ section }: { section: string }) {
       clone: "Clone semester configuration",
     };
     if (action === "report") {
-      router.push("/admin/reports" + query({ studentId: item._id }));
+      router.push(reportsPath + query({ studentId: item._id }));
       return;
     }
     if (resource === "accounts") {
@@ -315,7 +315,7 @@ export function AdminManager({ section }: { section: string }) {
             <Confirm save={() => save({})} />
           ) : opt.error ? (
             <LoadError error={opt.error} retry={opt.refresh} />
-          ) : !opt.data ? (
+          ) : resource !== "accounts" && !opt.data ? (
             <Loading />
           ) : (
             <RecordForm

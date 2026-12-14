@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
-import { pageActor } from "@/lib/permissions";
+import { pageActor, workspaceBase } from "@/lib/permissions";
 export default async function Home() {
-  const a = await pageActor();
-  redirect(a.role === "STUDENT" ? "/student/dashboard" : "/admin/dashboard");
+  redirect(workspaceBase(await pageActor()) + "dashboard");
 }

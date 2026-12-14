@@ -2,7 +2,7 @@ import type { ClientSession, Types } from "mongoose";
 import { AuditLog } from "@/models";
 import type { Actor } from "@/types/session";
 
-const sensitive = /password|credential|accessCode|bootstrap|token|secret|cookie|authorization|^logo$/i;
+const sensitive = /password|credential|accessCode|bootstrap|token|secret|cookie|authorization|loginIds?|sessionVersion|^logo$/i;
 function clean(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(clean);
   if (value && typeof value === "object") {

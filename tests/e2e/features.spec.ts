@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { answerLoginCaptcha } from "./captcha";
 import { fixturePassword } from "./credentials";
+import { staffBase } from "./staff";
 
 async function login(page: Page, username: string, password = fixturePassword(username), code?: string) {
   await page.goto("/login");
@@ -70,7 +71,8 @@ for (const role of ["admin", "student"] as const) {
         problems.push(`${response.status()} ${new URL(response.url()).pathname}`);
     });
     await login(page, role === "admin" ? "qa.admin" : "qa.browse");
-    await expect(page).toHaveURL(new RegExp(`/${role}/dashboard$`));
+    const base = role === "admin" ? await staffBase(page) : "/student/";
+    if (role === "student") await expect(page).toHaveURL(/student\/dashboard$/);
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
       for (const [section, resource] of role === "admin" ? adminPages : studentPages) {
@@ -78,7 +80,7 @@ for (const role of ["admin", "student"] as const) {
           const response = page.waitForResponse(
             (r) => new URL(r.url()).pathname === `/api/${role}/${resource}`,
           );
-          await page.goto(`/${role}/${section}`);
+          await page.goto(base + section);
           expect((await response).status()).toBe(200);
           await expect(page.locator("main h1")).toBeVisible();
           await expect(page.getByRole("status", { name: "Loading records" })).toHaveCount(0);
@@ -98,7 +100,7 @@ for (const role of ["admin", "student"] as const) {
 
 test("staff can read the class sheet; a student receives only their identified records", async ({ page, browser, baseURL }, info) => {
   await login(page, "qa.admin");
-  await expect(page).toHaveURL(/admin\/dashboard$/);
+  await staffBase(page);
   await page.getByRole("link", { name: "Internal marks", exact: true }).click();
   const rows = page.locator("tbody tr");
   await expect(rows).toHaveCount(2);
@@ -126,6 +128,8 @@ test("staff can read the class sheet; a student receives only their identified r
     const student = await context.newPage();
     await login(student, "qa.browse");
     await expect(student).toHaveURL(/student\/dashboard$/);
+    expect((await student.request.get(page.url())).status()).toBe(404);
+    expect((await data(student, "/api/auth/me")).workspace).toBeUndefined();
     const response = await student.goto("/student/internal-marks");
     const body = await response!.text();
     expect(body).not.toContain("QA workflow");
@@ -187,8 +191,8 @@ test("student preferences, calculator, notices, theme and logout persist correct
   baseURL,
 }) => {
   await login(page, "qa.admin");
-  await expect(page).toHaveURL(/admin\/dashboard/);
-  await page.goto("/admin/announcements");
+  const base = await staffBase(page);
+  await page.goto(base + "announcements");
   await page.getByRole("button", { name: "Create", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Title", { exact: true }).fill("QA class notice");
@@ -251,7 +255,7 @@ test("autosave, bulk submission, verification, corrections, official results and
   baseURL,
 }) => {
   await login(page, "qa.admin");
-  await expect(page).toHaveURL(/admin\/dashboard/);
+  const base = await staffBase(page);
   const context = await browser.newContext({ baseURL });
   try {
     const student = await context.newPage();
@@ -276,7 +280,7 @@ test("autosave, bulk submission, verification, corrections, official results and
     await student.getByRole("button", { name: "Submit selected (3)" }).click();
     await student.getByRole("dialog").getByRole("button", { name: "Submit 3 assessment(s)" }).click();
     await expect(cards.getByText("SUBMITTED", { exact: true })).toHaveCount(3);
-    await page.goto("/admin/verification");
+    await page.goto(base + "verification");
     const filtered = page.waitForResponse(
       (r) => new URL(r.url()).pathname === "/api/admin/marks" &&
         new URL(r.url()).searchParams.get("q") === "QA workflow",
@@ -341,7 +345,7 @@ test("autosave, bulk submission, verification, corrections, official results and
       }
     }
 
-    await page.goto("/admin/marks");
+    await page.goto(base + "marks");
     const searched = page.waitForResponse(
       (r) => new URL(r.url()).pathname === "/api/admin/marks" &&
         new URL(r.url()).searchParams.get("q") === "QA workflow",
@@ -377,8 +381,8 @@ test("CSV import, duplicate preview, report downloads and account archival work 
   baseURL,
 }) => {
   await login(page, "qa.admin");
-  await expect(page).toHaveURL(/admin\/dashboard/);
-  await page.goto("/admin/students");
+  const base = await staffBase(page);
+  await page.goto(base + "students");
   await page.getByRole("button", { name: "Import CSV" }).click();
   const dialog = page.getByRole("dialog");
   const csv =
@@ -398,7 +402,7 @@ test("CSV import, duplicate preview, report downloads and account archival work 
   await expect(dialog.getByText(/Duplicate username/)).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Create validated records" })).toBeDisabled();
   await dialog.getByRole("button", { name: "Close dialog" }).click();
-  await page.goto("/admin/reports");
+  await page.goto(base + "reports");
   for (const format of ["pdf", "xlsx", "csv"]) {
     await page.getByRole("combobox", { name: "Format", exact: true }).selectOption(format);
     const event = page.waitForEvent("download");
@@ -417,7 +421,7 @@ test("CSV import, duplicate preview, report downloads and account archival work 
     await expect(student).toHaveURL(/change-password/);
     await student.getByRole("button", { name: "Skip for now" }).click();
     await expect(student).toHaveURL(/student\/dashboard/);
-    await page.goto("/admin/students");
+    await page.goto(base + "students");
     await page
       .getByRole("row")
       .filter({ hasText: "qa.imported" })
@@ -439,8 +443,8 @@ test("class access codes, optional cohort prompt and personal password conversio
   baseURL,
 }) => {
   await login(page, "qa.admin");
-  await expect(page).toHaveURL(/admin\/dashboard/);
-  await page.goto("/admin/classes");
+  const base = await staffBase(page);
+  await page.goto(base + "classes");
   await page.getByRole("button", { name: "Issue class access codes" }).click();
   const dialog = page.getByRole("dialog");
   await dialog
@@ -484,12 +488,12 @@ test("academic setup, assignments, cloning, promotion, exam locks, curriculum re
 }) => {
   test.setTimeout(120000);
   await login(page, "qa.admin");
-  await expect(page).toHaveURL(/admin\/dashboard/);
+  const base = await staffBase(page);
   const dialog = page.getByRole("dialog");
   const choose = async (form: Locator, label: string, value: string) =>
     form.getByRole("combobox", { name: label, exact: true }).selectOption({ label: value });
   async function create(section: string, fill: (form: Locator) => Promise<void>) {
-    await page.goto(`/admin/${section}`);
+    await page.goto(base + section);
     await page.getByRole("button", { name: "Create", exact: true }).click();
     await fill(dialog);
     await dialog.getByRole("button", { name: "Create record" }).click();
@@ -552,7 +556,7 @@ test("academic setup, assignments, cloning, promotion, exam locks, curriculum re
   await choose(dialog, "Semester", "S2 · QA 2026–27");
   await dialog.getByRole("button", { name: "Confirm changes" }).click();
   await expect(dialog).toHaveCount(0);
-  await page.goto("/admin/classes");
+  await page.goto(base + "classes");
   await page.getByRole("button", { name: "Promote class" }).click();
   await choose(dialog, "Class", "QA Classroom");
   await choose(dialog, "Semester", "S2 · QA 2026–27");
@@ -564,7 +568,7 @@ test("academic setup, assignments, cloning, promotion, exam locks, curriculum re
   const offerings = await data(page, `/api/admin/offerings?classId=${cls._id}`);
   expect(student.currentSemesterId).toBe(cls.currentSemesterId);
   expect(offerings.total).toBe(2);
-  await page.goto("/admin/examinations");
+  await page.goto(base + "examinations");
   await choose(page.locator("main"), "Class", "QA Classroom");
   await choose(page.locator("main"), "Semester", "S2 · QA 2026–27");
   const exam = page.getByRole("row").filter({ hasText: "Series 1" });
@@ -575,7 +579,7 @@ test("academic setup, assignments, cloning, promotion, exam locks, curriculum re
     await expect(dialog).toHaveCount(0);
     await expect(exam.getByRole("combobox").getByRole("option", { name: label, exact: true })).toHaveCount(1);
   }
-  await page.goto("/admin/schemes");
+  await page.goto(base + "schemes");
   await page
     .getByRole("combobox", { name: "Actions for QA Curriculum · v1", exact: true })
     .selectOption("edit");
@@ -589,7 +593,7 @@ test("academic setup, assignments, cloning, promotion, exam locks, curriculum re
   const frozen = await data(page, `/api/admin/offerings?classId=${cls._id}`);
   expect(frozen.items.map((o: { policy: { version: number } }) => o.policy.version)).toEqual([1, 1]);
   const branding = await data(page, "/api/admin/settings");
-  await page.goto("/admin/settings");
+  await page.goto(base + "settings");
   await page.getByLabel("Institution name", { exact: true }).fill("QA Institution");
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(page.locator(".workspace-foot")).toContainText("QA Institution");

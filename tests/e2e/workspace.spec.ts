@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { answerLoginCaptcha } from "./captcha";
 import { fixturePassword } from "./credentials";
+import { staffBase } from "./staff";
 async function login(page: Page, username: string, password: string) {
   await page.goto("/login");
   await page.getByLabel("Username or college email").fill(username);
@@ -18,9 +19,12 @@ async function checkVisibilityToggle(page: Page, label: string) {
   await expect(field).toHaveAttribute("type", "password");
   expect((await field.inputValue()) === value).toBe(true);
 }
-test("production readiness, private API guards and redirects", async ({ page, request, baseURL }) => {
+test("production readiness, private API guards and hidden staff pages", async ({ request, baseURL }) => {
   expect((await request.get("/api/health")).status()).toBe(200);
   for (const path of [
+    "/api/auth/me",
+    "/api/admin/accounts",
+    "/api/admin/settings",
     "/api/admin/students",
     "/api/admin/reports",
     "/api/student/marks",
@@ -29,14 +33,49 @@ test("production readiness, private API guards and redirects", async ({ page, re
     const res = await request.get(path);
     expect(res.status()).toBe(401);
     expect(res.headers()["cache-control"]).toContain("no-store");
+    expect((await res.json()).data).toBeUndefined();
   }
-  await page.goto("/admin/dashboard");
-  await expect(page).toHaveURL(/\/login$/);
+  for (const path of ["/admin", "/admin/dashboard", "/admin/accounts", "/w/unknown/dashboard"]) {
+    expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(404);
+  }
+  const create = await request.post("/api/admin/accounts", { headers: { origin: baseURL! }, data: {} });
+  expect(create.status()).toBe(401);
   const skip = await request.post("/api/auth/skip-password-change", {
     headers: { origin: baseURL! },
     data: { skip: true },
   });
   expect(skip.status()).toBe(401);
+});
+test("logout invalidates just that login, including its previously issued cookies and staff links", async ({
+  page, browser, request, baseURL,
+}) => {
+  await login(page, "qa.admin", fixturePassword("qa.admin"));
+  const base = await staffBase(page);
+  const session = await (await page.request.get("/api/auth/session")).json();
+  expect(session.actor.role).toBe("ADMIN");
+  expect(session.actor.loginId).toBeUndefined();
+  const state = await page.context().storageState();
+  const cookie = state.cookies.find((c) => c.name === "semtrack.session");
+  expect(cookie?.httpOnly).toBe(true);
+  expect(cookie?.sameSite).toBe("Lax");
+  expect((await request.get(base + "dashboard")).status()).toBe(404);
+  const previous = await browser.newContext({ baseURL, storageState: state });
+  const other = await browser.newContext({ baseURL });
+  try {
+    const otherPage = await other.newPage();
+    await login(otherPage, "qa.admin", fixturePassword("qa.admin"));
+    expect(await staffBase(otherPage)).not.toBe(base);
+    expect((await other.request.get(base + "dashboard")).status()).toBe(404);
+    expect((await previous.request.get("/api/admin/accounts")).status()).toBe(200);
+    await page.getByRole("button", { name: "Logout" }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    expect((await previous.request.get("/api/admin/accounts")).status()).toBe(401);
+    expect(await (await previous.request.get("/api/auth/session")).json()).toEqual({});
+    expect((await other.request.get("/api/admin/accounts")).status()).toBe(200);
+  } finally {
+    await previous.close();
+    await other.close();
+  }
 });
 test("invalid login shows generic feedback", async ({ page }) => {
   await login(page, "fictional.invalid", fixturePassword("invalid"));
@@ -158,9 +197,9 @@ test("administrator skips first-login setup, changes the password later and mana
   });
   expect(invalid.status()).toBe(422);
   await page.getByRole("button", { name: "Skip for now", exact: true }).click();
-  await expect(page).toHaveURL(/admin\/dashboard/);
+  const initialBase = await staffBase(page);
   expect((await page.request.get("/api/admin/students")).status()).toBe(200);
-  await page.goto("/admin/settings");
+  await page.goto(initialBase + "settings");
   await expect(page.getByRole("button", { name: "Skip for now", exact: true })).toHaveCount(0);
   await page.getByLabel("Current password", { exact: true }).fill(fixturePassword("admin"));
   await page.getByLabel("New password", { exact: true }).fill(fixturePassword("admin-personal"));
@@ -171,9 +210,10 @@ test("administrator skips first-login setup, changes the password later and mana
   await page.getByRole("button", { name: "Change password" }).click();
   await expect(page).toHaveURL(/login/);
   await login(page, "fixture.admin", fixturePassword("admin-personal"));
-  await expect(page).toHaveURL(/admin\/dashboard/);
+  const base = await staffBase(page);
+  expect((await page.request.get(initialBase + "settings")).status()).toBe(404);
   await expect(page.getByRole("heading", { name: "Administration overview" })).toBeVisible();
-  await page.goto("/admin/departments");
+  await page.goto(base + "departments");
   await page.getByRole("button", { name: "Create", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Name", { exact: true }).fill("Second synthetic department");
@@ -186,7 +226,7 @@ test("administrator skips first-login setup, changes the password later and mana
   expect(csrf.status()).toBe(403);
 
   await test.step("reveal initial, generated and reset passwords in student management", async () => {
-    await page.goto("/admin/students");
+    await page.goto(base + "students");
     await page.getByRole("button", { name: "Create", exact: true }).click();
     await dialog.getByLabel("Full name", { exact: true }).fill("Visibility Fixture");
     await dialog.getByLabel("Username", { exact: true }).fill("fixture.visibility");
@@ -266,17 +306,29 @@ test("administrator skips first-login setup, changes the password later and mana
   });
 
   await test.step("create a manager account with restricted staff access", async () => {
-    await page.goto("/admin/accounts");
+    await page.goto(base + "accounts");
+    const foreign = { origin: "https://other.example.invalid" };
+    expect((await page.request.get("/api/admin/accounts", { headers: foreign })).status()).toBe(403);
+    expect((await page.request.post("/api/admin/accounts", { headers: foreign, data: {} })).status()).toBe(403);
     await page.getByRole("button", { name: "Create", exact: true }).click();
     await dialog.getByLabel("Full name", { exact: true }).fill("Fixture Manager");
     await dialog.getByLabel("Username", { exact: true }).fill("fixture.manager");
-    await dialog.getByRole("combobox", { name: "Role", exact: true }).selectOption("MANAGER");
+    await expect(dialog.getByRole("combobox", { name: "Role", exact: true })).toHaveValue("MANAGER");
+    const created = page.waitForResponse((r) => r.url().endsWith("/api/admin/accounts") && r.request().method() === "POST");
     await dialog.getByRole("button", { name: "Create record" }).click();
+    expect((await created).status()).toBe(201);
     const credential = dialog.getByLabel("Temporary password for fixture.manager", { exact: true });
     const managerPassword = await credential.inputValue();
     expect(managerPassword.length).toBeGreaterThan(0);
     await dialog.getByRole("button", { name: "Done" }).click();
     await expect(credential).toHaveCount(0);
+    await expect(page.getByRole("row").filter({ hasText: "fixture.manager" })).toBeVisible();
+    const staff = await (await page.request.get("/api/admin/accounts")).json();
+    for (const account of staff.data.items) {
+      expect(account).not.toHaveProperty("passwordHash");
+      expect(account).not.toHaveProperty("loginIds");
+      expect(account).not.toHaveProperty("sessionVersion");
+    }
 
     const managerContext = await browser.newContext({ baseURL });
     try {
@@ -284,7 +336,7 @@ test("administrator skips first-login setup, changes the password later and mana
       await login(managerPage, "fixture.manager", managerPassword);
       await expect(managerPage).toHaveURL(/change-password/);
       await managerPage.getByRole("button", { name: "Skip for now", exact: true }).click();
-      await expect(managerPage).toHaveURL(/admin\/dashboard/);
+      const managerBase = await staffBase(managerPage);
       await expect(
         managerPage.getByRole("link", { name: "Staff accounts", exact: true }),
       ).toHaveCount(0);
@@ -293,9 +345,14 @@ test("administrator skips first-login setup, changes the password later and mana
       ).toHaveCount(0);
       expect((await managerPage.request.get("/api/admin/accounts")).status()).toBe(403);
       expect((await managerPage.request.get("/api/admin/settings")).status()).toBe(403);
-      await managerPage.goto("/admin/accounts");
-      await expect(managerPage).toHaveURL(/admin\/dashboard/);
-      await managerPage.goto("/admin/students");
+      const denied = await managerPage.request.post("/api/admin/accounts", {
+        headers: { origin: baseURL! }, data: { fullName: "Denied", role: "ADMIN", username: "qa.denied" },
+      });
+      expect(denied.status()).toBe(403);
+      expect((await managerPage.request.get(base + "accounts")).status()).toBe(404);
+      await managerPage.goto(managerBase + "accounts");
+      expect(await staffBase(managerPage)).toBe(managerBase);
+      await managerPage.goto(managerBase + "students");
       await expect(
         managerPage.getByRole("heading", { name: "Students", exact: true }),
       ).toBeVisible();

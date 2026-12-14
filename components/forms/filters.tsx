@@ -34,7 +34,7 @@ export function FilterBar({
   search?: boolean;
   sortOptions?: { value: string; label: string }[];
 }) {
-  const { data } = useResource<Options>("/api/admin/options"),
+  const { data } = useResource<Options>(keys.length ? "/api/admin/options" : null),
     [term, setTerm] = useState(value.q ?? "");
   useEffect(() => {
     const timeout = setTimeout(() => {

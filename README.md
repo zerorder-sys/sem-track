@@ -46,6 +46,10 @@ npm run dev
 
 Open **http://localhost:3000** and sign in. Sign-in includes a short arithmetic verification check; its signed, single-use challenge expires after five minutes and a fresh question is issued after a failed attempt. No CAPTCHA provider or extra API keys are needed. On first login, the initial administrator and newly created students can **Change password** or **Skip for now** to open their dashboard. Skipping is saved to the account and keeps the current password; **Settings → Change password** remains available later. Academic APIs become available after either choice. An administrator-initiated password reset still requires a change. There is no public signup or default admin login. A deployment containing only an admin correctly shows empty academic records.
 
+Staff use the same sign-in page as students. Bookmark `/` to open the appropriate dashboard. Staff links
+are specific to the current login. Only administrators can open **Staff accounts → Create**; new accounts
+default to **Manager**. Leave the initial password empty to generate a password shown once.
+
 ### Environment
 
 | Variable | Use |
@@ -122,6 +126,10 @@ Creates one clearly labelled demonstration department/batch/class, S1, three exa
 5. Click **Deploy to Render** above. Enter `MONGODB_URI`, `ADMIN_USERNAME` and `ADMIN_INITIAL_PASSWORD`. Render generates `AUTH_SECRET`. Optional private cohort provisioning is separate.
 6. Deploy. `/api/health` returns 200 only with a reachable database and an initialized active administrator. If bootstrap fails, verify Atlas access, replica-set connectivity and privileges in the service logs.
 7. Open the generated HTTPS URL and log in. Choose **Change password** or **Skip for now** on the first-login screen; the password can also be changed later in Settings. Remove the initial-password environment value after initialization. Import students and configure the academic semesters.
+
+**Custom domain:** Set `NEXTAUTH_URL` on the web service to the exact public HTTPS origin and redeploy.
+Check that `/api/auth/providers` reports that origin in the credentials callback URL. A mismatch can
+allow reads but reject saves, including staff creation, with `403 Invalid request origin`.
 
 `render.yaml` is a single dynamic Node web service. Its build installs the lockfile dependencies, runs ESLint and creates the production build with TypeScript checks. No build-time DB connection, paid API key, email provider or persistent Render disk is used. Atlas owns persistent data. The Blueprint uses `autoDeployTrigger: 'off'`; change to `commit` for every push or `checksPass` after GitHub checks, then sync the Blueprint. See the [Blueprint specification](https://render.com/docs/blueprint-spec) and [free service restrictions](https://render.com/docs/free).
 

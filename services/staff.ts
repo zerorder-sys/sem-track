@@ -10,6 +10,7 @@ import type { Actor } from "@/types/session";
 import { record } from "./audit";
 
 const staffRoles = { $in: ["ADMIN", "MANAGER"] } as const;
+export const staffFields = "fullName username role isActive lastLoginAt createdAt";
 type StaffAction = "reset-password" | "revoke" | "archive";
 
 function requireAdministrator(actor: Actor) {
@@ -30,11 +31,12 @@ function preventLastAdminRemoval(
   check(remainingAdmins > 0, "At least one active administrator is required");
 }
 
-export async function listStaff(f: Filters) {
+export async function listStaff(actor: Actor, f: Filters) {
+  requireAdministrator(actor);
   const where: Record<string, unknown> = { role: staffRoles };
   if (f.q)
     where.$or = ["fullName", "username"].map((key) => ({ [key]: literalSearch(f.q!) }));
-  return page(User, where, f, "fullName username role isActive lastLoginAt createdAt");
+  return page(User, where, f, staffFields);
 }
 
 export async function createStaff(actor: Actor, input: unknown) {

@@ -161,7 +161,7 @@ export async function StaffInternalMarks({ actor, selected }: { actor: Actor; se
             <h2>Choose a sheet</h2>
             <small>{options.length} available</small>
           </div>
-          <form className="toolbar sheet-toolbar" action="/admin/internal-marks" method="get">
+          <form className="toolbar sheet-toolbar" method="get">
             <label className="sheet-picker">
               <span id="sheet-picker-label">Assessment sheet</span>
               <select name="sheet" aria-labelledby="sheet-picker-label" defaultValue={sheet ? String(sheet._id) : ""}>

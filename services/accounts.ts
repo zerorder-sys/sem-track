@@ -10,6 +10,8 @@ import type { Actor } from "@/types/session";
 import { enrollStudent, validClass } from "./enrollment";
 import { record } from "./audit";
 type Student = z.infer<typeof studentInput>;
+export const studentFields =
+  "fullName username role rollNumber registrationNumber departmentId batchId classId currentSemesterId isActive archivedAt lastLoginAt createdAt updatedAt";
 export async function listStudents(f: Filters) {
   const where: Record<string, unknown> = { role: "STUDENT" };
   for (const field of ["departmentId", "classId", "batchId", "studentId", "semesterId"] as const)
@@ -23,7 +25,7 @@ export async function listStudents(f: Filters) {
     User,
     where,
     f,
-    undefined,
+    studentFields,
     f.sort === "rollNumber" ? { rollNumber: 1, _id: 1 } : undefined,
   );
 }
@@ -82,7 +84,7 @@ export async function editStudent(actor: Actor, key: string, input: unknown) {
     await user.save({ session });
     if (reassigned) await enrollStudent(user._id, v.classId, v.currentSemesterId, session);
     await record(session, actor, "UPDATE", "User", user._id, previous, user);
-    return user.toObject();
+    return { _id: String(user._id), role: user.role, ...v };
   });
 }
 export async function accountAction(

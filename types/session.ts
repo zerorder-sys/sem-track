@@ -5,6 +5,7 @@ export interface Actor {
   fullName: string;
   username: string;
   sessionVersion: number;
+  workspace?: string;
   mustChangePassword: boolean;
   canSkipPasswordChange: boolean;
   departmentId: string | null;

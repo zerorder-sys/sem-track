@@ -3,12 +3,14 @@ import Credentials from "next-auth/providers/credentials";
 import { consumeLoginCaptcha } from "./captcha";
 import { authenticate } from "./security";
 import { connect } from "./db";
+import { secureCookies, sessionCookie, sessionSeconds, validLogin } from "./session";
 import { User } from "@/models";
 import type { Actor } from "@/types/session";
 
 export async function liveActor(
   id: string | undefined,
   version: number | undefined,
+  loginId?: string,
 ): Promise<Actor | undefined> {
   if (!id || !/^[a-f\d]{24}$/i.test(id) || version == null) return;
   await connect();
@@ -17,6 +19,7 @@ export async function liveActor(
     isActive: true,
     archivedAt: null,
     sessionVersion: version,
+    ...(loginId !== undefined && { loginIds: loginId }),
   }).lean();
   if (!user) return;
   return {
@@ -35,10 +38,15 @@ export async function liveActor(
 }
 export const authOptions: NextAuthOptions = {
   secret: process.env.AUTH_SECRET,
-  useSecureCookies: (process.env.NEXTAUTH_URL || process.env.RENDER_EXTERNAL_URL || "").startsWith(
-    "https://",
-  ),
-  session: { strategy: "jwt", maxAge: 8 * 3600 },
+  useSecureCookies: secureCookies,
+  cookies: {
+    sessionToken: {
+      name: sessionCookie,
+      options: { httpOnly: true, sameSite: "lax", path: "/", secure: secureCookies },
+    },
+  },
+  session: { strategy: "jwt", maxAge: sessionSeconds },
+  jwt: { maxAge: sessionSeconds },
   pages: { signIn: "/login", error: "/login" },
   providers: [
     Credentials({
@@ -74,20 +82,37 @@ export const authOptions: NextAuthOptions = {
       if (user) {
         token.sub = user.id;
         token.sessionVersion = user.sessionVersion;
+        token.loginId = user.loginId;
+        token.workspace = user.workspace;
         token.loginAt = Date.now();
       }
       return token;
     },
-    async session({ session, token }) {
-      if (typeof token.loginAt === "number" && Date.now() - token.loginAt < 8 * 3600000) {
-        session.actor = await liveActor(token.sub, token.sessionVersion);
+    async session({ token }) {
+      // Reject stale sessions before Auth.js can refresh them or return any user data.
+      if (!validLogin(token)) throw new Error("Invalid session");
+      const actor = await liveActor(token.sub, token.sessionVersion, token.loginId);
+      if (!actor) throw new Error("Session revoked");
+      if (actor.role !== "STUDENT") {
+        if (!token.workspace || !/^[a-f\d]{32}$/.test(token.workspace)) throw new Error("Invalid workspace");
+        actor.workspace = token.workspace;
       }
-      return session;
+      return { actor, expires: new Date(token.loginAt + sessionSeconds * 1000).toISOString() };
     },
     async redirect({ url }) {
       const base = process.env.NEXTAUTH_URL || process.env.RENDER_EXTERNAL_URL || "http://localhost:3000";
       const destination = new URL(url, base);
       return destination.origin === new URL(base).origin ? destination.href : base;
+    },
+  },
+  events: {
+    async signOut({ token }) {
+      if (!validLogin(token)) return;
+      await connect();
+      await User.updateOne(
+        { _id: token.sub, sessionVersion: token.sessionVersion },
+        { $pull: { loginIds: token.loginId } },
+      );
     },
   },
   logger: {

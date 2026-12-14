@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { pageActor } from "@/lib/permissions";
+import { staffPageActor, workspaceBase } from "@/lib/permissions";
 import { AdminOverview } from "@/components/dashboard/overview";
 import { AdminManager } from "@/components/dashboard/admin-manager";
 import { AdminMarks } from "@/components/dashboard/review";
@@ -10,15 +10,16 @@ export default async function AdminPage({
   params,
   searchParams,
 }: {
-  params: Promise<{ section: string }>;
+  params: Promise<{ workspace: string; section: string }>;
   searchParams: Promise<{ studentId?: string; sheet?: string }>;
 }) {
-  const actor = await pageActor(["ADMIN", "MANAGER"]);
-  const { section } = await params;
+  const { workspace, section } = await params;
+  const actor = await staffPageActor(workspace);
+  const base = workspaceBase(actor);
   if (["accounts", "settings"].includes(section) && actor.role !== "ADMIN")
-    redirect("/admin/dashboard");
+    redirect(base + "dashboard");
   if (section === "dashboard" || section === "analytics")
-    return <AdminOverview analytics={section === "analytics"} />;
+    return <AdminOverview analytics={section === "analytics"} reportsPath={base + "reports"} />;
   if (section === "marks" || section === "verification")
     return <AdminMarks verification={section === "verification"} />;
   if (section === "internal-marks") return <StaffInternalMarks actor={actor} selected={(await searchParams).sheet} />;
@@ -39,6 +40,6 @@ export default async function AdminPage({
       "audit-logs",
     ].includes(section)
   )
-    return <AdminManager key={section} section={section} />;
+    return <AdminManager key={section} section={section} reportsPath={base + "reports"} />;
   notFound();
 }

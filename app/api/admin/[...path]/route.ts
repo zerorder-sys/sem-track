@@ -3,7 +3,7 @@ import { body, protectedRoute, success } from "@/lib/http";
 import { filterInput, id } from "@/lib/validation";
 import { check, Problem, requireValue } from "@/lib/errors";
 import { Correction, User } from "@/models";
-import { accountAction, createStudent, editStudent, listStudents } from "@/services/accounts";
+import { accountAction, createStudent, editStudent, listStudents, studentFields } from "@/services/accounts";
 import {
   assign,
   catalogItem,
@@ -30,26 +30,26 @@ import { pagedMarks } from "@/services/ledger";
 import { exportReport } from "@/services/reports";
 import { attest } from "@/services/official";
 import { issueCodes } from "@/services/cohort";
-import { createStaff, editStaff, listStaff, staffAction } from "@/services/staff";
+import { createStaff, editStaff, listStaff, staffAction, staffFields } from "@/services/staff";
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ path: string[] }> };
 async function handle(req: Request, ctx: Context) {
   return protectedRoute(req, ["ADMIN", "MANAGER"], async (actor) => {
     const parts = (await ctx.params).path,
       [resource, key, action] = parts;
-    const f = filterInput.parse(Object.fromEntries(new URL(req.url).searchParams)),
-      method = req.method;
-    if (parts.length > 3) throw new Problem(404, "Route not found");
     check(
       !["accounts", "settings"].includes(resource) || actor.role === "ADMIN",
       "Access denied",
       403,
     );
+    if (parts.length > 3) throw new Problem(404, "Route not found");
+    const f = filterInput.parse(Object.fromEntries(new URL(req.url).searchParams)),
+      method = req.method;
     if (method === "GET") {
       if (!key) {
         if (resource === "dashboard" || resource === "analytics") return adminDashboard(actor, f);
         if (resource === "students") return listStudents(f);
-        if (resource === "accounts") return listStaff(f);
+        if (resource === "accounts") return listStaff(actor, f);
         if (resource === "options") return options();
         if (resource === "settings") return readSettings();
         if (resource === "reports") return exportReport(actor, f);
@@ -69,10 +69,10 @@ async function handle(req: Request, ctx: Context) {
       if (resource === "correction-requests" && !action)
         return requireValue(await Correction.findById(id.parse(key)).lean());
       if (resource === "students" && !action)
-        return requireValue(await User.findOne({ _id: id.parse(key), role: "STUDENT" }).lean());
+        return requireValue(await User.findOne({ _id: id.parse(key), role: "STUDENT" }).select(studentFields).lean());
       if (resource === "accounts" && !action)
         return requireValue(
-          await User.findOne({ _id: id.parse(key), role: { $in: ["ADMIN", "MANAGER"] } }).lean(),
+          await User.findOne({ _id: id.parse(key), role: { $in: ["ADMIN", "MANAGER"] } }).select(staffFields).lean(),
         );
       if (isResource(resource) && !action) return catalogItem(resource, key);
     } else if (method === "DELETE" && key && !action) {

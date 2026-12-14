@@ -74,16 +74,17 @@ const admin = [
 const spring = { type: "spring", stiffness: 420, damping: 38, mass: 0.7 } as const;
 export function Shell({
   actor,
+  base,
   branding,
   children,
 }: {
   actor: Actor;
+  base: string;
   branding: { appName: string; institutionName: string; logo: string };
   children: React.ReactNode;
 }) {
   const path = usePathname(),
     isStaff = actor.role !== "STUDENT",
-    base = isStaff ? "/admin/" : "/student/",
     links = isStaff
       ? admin.filter(([url]) => actor.role === "ADMIN" || !["accounts", "settings"].includes(url))
       : student;

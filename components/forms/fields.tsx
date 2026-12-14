@@ -115,7 +115,7 @@ export const fieldSets: Record<string, Field[]> = {
   accounts: [
     field("fullName"),
     { ...field("username"), hideOnEdit: true },
-    choose("role", ["ADMIN", "MANAGER"]),
+    choose("role", ["MANAGER", "ADMIN"]),
     active,
     optional("initialPassword", "secret"),
   ],
@@ -263,7 +263,7 @@ export function RecordForm({
                 name={key}
                 label={caption}
                 autoComplete="new-password"
-                hint="Leave empty to generate a secure temporary password."
+                hint="Use at least 12 characters or leave empty to generate a secure temporary password."
                 {...attrs}
               />
             );
