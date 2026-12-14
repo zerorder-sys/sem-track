@@ -35,7 +35,7 @@ function Subject({ course }: { course: InternalCourse }) {
   return (
     <div className="internal-subject">
       <strong>{course.courseCode}</strong>
-      <small>{course.courseName ?? "Unidentified course"}</small>
+      <small>{[course.term, course.courseName ?? "Unidentified course"].filter(Boolean).join(" · ")}</small>
       {(course.credits !== null || course.ltpCredits) && (
         <small>
           {course.credits !== null ? `${course.credits} credits` : "Credits unavailable"}
@@ -82,7 +82,7 @@ export function InternalTable({ courses, scope }: {
             {scope === "student" && <th scope="col">Class average</th>}
             {scope === "staff" && <th scope="col" className="num">Highest</th>}
             {scope === "staff" && <th scope="col" className="num">Lowest</th>}
-            <th scope="col">Semester exam</th>
+            <th scope="col">{scope === "staff" ? "Semester exam avg" : "Semester exam"}</th>
           </tr>
         </thead>
         <tbody>
