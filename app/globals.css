@@ -2300,6 +2300,63 @@ textarea:focus {
     inset 0 1px 0 rgba(255, 255, 255, 0.24),
     0 18px 40px -24px rgba(0, 0, 0, 0.8);
 }
+/* ---- subject code help ---- */
+.help-fab {
+  position: fixed;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(22px, env(safe-area-inset-bottom));
+  z-index: 20;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--accent);
+  border: 1px solid var(--line-strong);
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 60%),
+    color-mix(in srgb, var(--bg) 72%, transparent);
+  -webkit-backdrop-filter: var(--pane-optics);
+  backdrop-filter: var(--pane-optics);
+  box-shadow:
+    inset 0 1px 0 var(--rim-hi),
+    0 18px 40px -26px rgba(0, 0, 0, 0.9),
+    0 0 32px -14px var(--accent-glow);
+  transition:
+    transform 0.15s,
+    color 0.15s,
+    box-shadow 0.15s;
+}
+.help-fab:hover {
+  color: var(--text);
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 var(--rim-hi),
+    0 22px 44px -26px rgba(0, 0, 0, 0.9),
+    0 0 40px -12px var(--accent-glow);
+}
+.help-fab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.help-table {
+  max-height: min(48svh, 420px);
+}
+.help-table td strong {
+  color: var(--accent);
+  white-space: nowrap;
+}
+.help-note {
+  margin: 14px 0 0;
+}
+@media (max-width: 800px) {
+  .help-fab {
+    right: 14px;
+    bottom: calc(70px + env(safe-area-inset-bottom));
+    width: 42px;
+    height: 42px;
+  }
+}
 /* ---- overlays ---- */
 .dialog-overlay,
 .drawer-overlay {

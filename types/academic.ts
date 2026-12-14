@@ -84,3 +84,4 @@ export interface InternalCourse {
   semesterMaximum: number | null;
 }
 export type Point = { name: string; [key: string]: number | string | null };
+export type SubjectReference = { code: string; name: string; credits: number };

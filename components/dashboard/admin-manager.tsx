@@ -62,7 +62,9 @@ export function display(v: unknown) {
 export function AdminManager({ section, reportsPath }: { section: string; reportsPath: string }) {
   const router = useRouter();
   const [resource, setResource] = useState(section),
-    [filters, setFilters] = useState<FilterMap>({}),
+    [filters, setFilters] = useState<FilterMap>(
+      section === "students" ? { sort: "rollNumber" } : {},
+    ),
     [page, setPage] = useState(1),
     [dialog, setDialog] = useState<Dialog | null>(null),
     [issuedCredentials, setIssuedCredentials] = useState<IssuedCredential[] | null>(null);
@@ -276,8 +278,8 @@ export function AdminManager({ section, reportsPath }: { section: string; report
         sortOptions={
           resource === "students"
             ? [
-                { value: "", label: "Newest first" },
                 { value: "rollNumber", label: "Roll number (A–Z)" },
+                { value: "recent", label: "Newest first" },
               ]
             : undefined
         }

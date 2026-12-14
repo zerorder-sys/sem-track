@@ -26,7 +26,7 @@ export async function listStudents(f: Filters) {
     where,
     f,
     studentFields,
-    f.sort === "rollNumber" ? { rollNumber: 1, _id: 1 } : undefined,
+    f.sort === "recent" ? { _id: -1 } : { rollNumber: 1, _id: 1 },
   );
 }
 async function placement(v: Student, session: ClientSession) {

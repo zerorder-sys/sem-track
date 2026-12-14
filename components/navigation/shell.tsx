@@ -37,7 +37,9 @@ import {
 import { MarkLogo } from "@/components/ui/logo";
 import { Appearance } from "@/components/ui/appearance";
 import { Logout } from "./actions";
+import { SubjectHelp } from "./subject-help";
 import type { Actor } from "@/types/session";
+import type { SubjectReference } from "@/types/academic";
 import { useResource } from "@/lib/client";
 const student = [
   ["dashboard", "Overview", LayoutDashboard],
@@ -76,11 +78,13 @@ export function Shell({
   actor,
   base,
   branding,
+  subjects,
   children,
 }: {
   actor: Actor;
   base: string;
   branding: { appName: string; institutionName: string; logo: string };
+  subjects: SubjectReference[];
   children: React.ReactNode;
 }) {
   const path = usePathname(),
@@ -222,6 +226,7 @@ export function Shell({
           <span>More</span>
         </button>
       </nav>
+      <SubjectHelp subjects={subjects} />
     </div>
   );
 }
