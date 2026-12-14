@@ -56,4 +56,31 @@ export interface Ledger {
   courses: Course[];
   rows: MarkRow[];
 }
+export interface InternalCourse {
+  semesterId: string;
+  term: string;
+  courseCode: string;
+  courseName: string | null;
+  credits: number | null;
+  ltpCredits: string | null;
+  internalMaximum: number;
+  inferredMaximum: boolean;
+  internal: number | null;
+  internal1: number | null;
+  internal1Maximum: number | null;
+  internal2: number | null;
+  internal2Maximum: number | null;
+  attendancePercent: number | null;
+  attended: number | null;
+  held: number | null;
+  source: string | null;
+  students: number;
+  classAverage: number | null;
+  classAttendance: number | null;
+  highest: number | null;
+  lowest: number | null;
+  semesterStatus: "PENDING" | "DECLARED";
+  semesterMarks: number | null;
+  semesterMaximum: number | null;
+}
 export type Point = { name: string; [key: string]: number | string | null };

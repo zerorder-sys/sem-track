@@ -3,14 +3,23 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { Activity, ArrowUpRight, BarChart3, CalendarClock, Layers, Sparkles } from "lucide-react";
+import {
+  Activity,
+  ArrowUpRight,
+  BarChart3,
+  CalendarClock,
+  ClipboardList,
+  Layers,
+  Sparkles,
+} from "lucide-react";
 import { api, query, useResource } from "@/lib/client";
 import { dateLabel, human } from "@/lib/utils";
 import { Badge, Empty, Heading, Loading, LoadError } from "@/components/ui/common";
 import { Button } from "@/components/ui/button";
 import { FilterBar, type FilterMap } from "@/components/forms/filters";
+import { InternalTable } from "@/components/dashboard/internal-table";
 import type { adminDashboard, studentDashboard } from "@/services/dashboard";
-import type { Point } from "@/types/academic";
+import type { InternalCourse, Point } from "@/types/academic";
 import type { Series } from "@/components/charts/plot";
 import { toast } from "sonner";
 const Plot = dynamic(() => import("@/components/charts/plot"), { ssr: false, loading: Loading });
@@ -62,6 +71,23 @@ export function Stats({ items }: { items: [string, number | string | null, strin
   );
 }
 const pct = (v: number | null) => (v === null ? null : `${v}%`);
+const normalized = (value: number | null, maximum: number | null) =>
+  value === null || !maximum ? null : Math.round((value / maximum) * 1000) / 10;
+const meanOf = (values: (number | null)[]) => {
+  const present = values.filter((value): value is number => value !== null);
+  return present.length
+    ? Math.round((present.reduce((total, value) => total + value, 0) / present.length) * 10) / 10
+    : null;
+};
+const internalPoints = (courses: InternalCourse[], staff = false): Point[] =>
+  courses.map((course) => ({
+    name: course.courseCode,
+    internal: normalized(course.internal, course.internalMaximum),
+    internal1: normalized(course.internal1, course.internal1Maximum),
+    internal2: normalized(course.internal2, course.internal2Maximum),
+    attendance: course.attendancePercent,
+    classAttendance: staff ? null : course.classAttendance,
+  }));
 export function StudentOverview({
   name,
   analytics = false,
@@ -80,6 +106,12 @@ export function StudentOverview({
   } = useResource<Awaited<ReturnType<typeof studentDashboard>>>(
     "/api/student/dashboard" + query({ semesterId: term }),
   );
+  const internals = d?.internals ?? [];
+  const points = internalPoints(internals);
+  const internalAverage = meanOf(
+    internals.map((course) => normalized(course.internal, course.internalMaximum)),
+  );
+  const attendanceAverage = meanOf(internals.map((course) => course.attendancePercent));
   return (
     <>
       <Heading
@@ -145,67 +177,114 @@ export function StudentOverview({
           </div>
           <Stats
             items={[
-              ["Estimated SGPA", d.sgpa, "Selected semester"],
-              ["Estimated CGPA", d.cgpa, "All enrolled semesters"],
-              ["Passed subjects", `${d.passed} / ${d.subjectCount}`, `${d.backlogs} possible backlogs`],
-              ["Pending entries", d.pending, `${d.verified} verified assessments`],
+              ["Internal average", pct(internalAverage), "Reported totals · percent of maximum"],
+              ["Attendance", pct(attendanceAverage), "Mean across reported subjects"],
+              ["Reported subjects", d.internals.length, `${d.subjectCount} ledger subjects`],
+              ["Semester exam", "Pending", "Awaiting verified ESE marks"],
             ]}
           />
           <div className="grid2">
             <ChartCard
-              title="Subject performance"
-              caption="Normalized marks · percent of examination maximum"
-              data={d.subjects}
+              title="Internal assessments"
+              caption="Internal 1, Internal 2 and total internal · percent of each maximum"
+              data={points}
               series={[
-                { key: "average", label: "Your average" },
-                { key: "classAverage", label: "Anonymous class average" },
+                { key: "internal1", label: "Internal 1" },
+                { key: "internal2", label: "Internal 2" },
+                { key: "internal", label: "Total internal" },
               ]}
               ceiling={100}
             />
             <ChartCard
-              title="Series comparison"
-              caption="Series 1 and Series 2 · submitted or verified marks"
-              data={d.subjects}
+              title="Attendance"
+              caption="Your attendance against the class average · percent"
+              data={points}
               series={[
-                { key: "series1", label: "Series 1" },
-                { key: "series2", label: "Series 2" },
+                { key: "attendance", label: "Your attendance" },
+                { key: "classAttendance", label: "Class average" },
               ]}
               ceiling={100}
             />
           </div>
-          <Stats
-            items={[
-              ["Series 1 average", pct(d.series1), "Normalized scores"],
-              ["Series 2 average", pct(d.series2), "Normalized scores"],
-              ["Semester exam", pct(d.ese), "Average across ESE entries"],
-              ["Academic goal", d.goal, "Your private CGPA target"],
-            ]}
-          />
-          <div className="grid2">
-            <ChartCard
-              title="SGPA history"
-              caption="Credit-weighted grade points · incomplete terms may be withheld"
-              data={d.history.map((t) => ({ name: t.name, gpa: t.gpa }))}
-              series={[{ key: "gpa", label: "Estimated SGPA" }]}
-              line
-              ceiling={10}
-            />
-            <ChartCard
-              title="Subject improvement"
-              caption="Percentage-point change between series examinations"
-              data={d.subjects}
-              series={[{ key: "improvement", label: "Change (pp)" }]}
-            />
-          </div>
-          {analytics && (
-            <ChartCard
-              title="Semester progress"
-              caption="Average normalized score over time"
-              data={d.progress}
-              series={[{ key: "average", label: "Average" }]}
-              line
-              ceiling={100}
-            />
+          <section className="panel">
+            <div className="panel-title">
+              <ClipboardList size={17} />
+              <h2>Internal marks and attendance</h2>
+            </div>
+            <p className="panel-sub">
+              Marks stay on the maximum printed on the college sheet. A dash means the source does
+              not report that value; the semester examination stays pending until a verified ESE
+              mark exists.
+            </p>
+            <InternalTable courses={d.internals} scope="student" />
+          </section>
+          {d.submitted + d.verified > 0 && (
+            <>
+              <Stats
+                items={[
+                  ["Estimated SGPA", d.sgpa, "Selected semester"],
+                  ["Estimated CGPA", d.cgpa, "All enrolled semesters"],
+                  ["Passed subjects", `${d.passed} / ${d.subjectCount}`, `${d.backlogs} possible backlogs`],
+                  ["Pending entries", d.pending, `${d.verified} verified assessments`],
+                ]}
+              />
+              <div className="grid2">
+                <ChartCard
+                  title="Subject performance"
+                  caption="Normalized marks · percent of examination maximum"
+                  data={d.subjects}
+                  series={[
+                    { key: "average", label: "Your average" },
+                    { key: "classAverage", label: "Anonymous class average" },
+                  ]}
+                  ceiling={100}
+                />
+                <ChartCard
+                  title="Series comparison"
+                  caption="Series 1 and Series 2 · submitted or verified marks"
+                  data={d.subjects}
+                  series={[
+                    { key: "series1", label: "Series 1" },
+                    { key: "series2", label: "Series 2" },
+                  ]}
+                  ceiling={100}
+                />
+              </div>
+              <Stats
+                items={[
+                  ["Series 1 average", pct(d.series1), "Normalized scores"],
+                  ["Series 2 average", pct(d.series2), "Normalized scores"],
+                  ["Semester exam", pct(d.ese), "Average across ESE entries"],
+                  ["Academic goal", d.goal, "Your private CGPA target"],
+                ]}
+              />
+              <div className="grid2">
+                <ChartCard
+                  title="SGPA history"
+                  caption="Credit-weighted grade points · incomplete terms may be withheld"
+                  data={d.history.map((t) => ({ name: t.name, gpa: t.gpa }))}
+                  series={[{ key: "gpa", label: "Estimated SGPA" }]}
+                  line
+                  ceiling={10}
+                />
+                <ChartCard
+                  title="Subject improvement"
+                  caption="Percentage-point change between series examinations"
+                  data={d.subjects}
+                  series={[{ key: "improvement", label: "Change (pp)" }]}
+                />
+              </div>
+              {analytics && (
+                <ChartCard
+                  title="Semester progress"
+                  caption="Average normalized score over time"
+                  data={d.progress}
+                  series={[{ key: "average", label: "Average" }]}
+                  line
+                  ceiling={100}
+                />
+              )}
+            </>
           )}
           {d.goal !== null && (
             <div className="mini-banner">
@@ -286,12 +365,18 @@ export function AdminOverview({ analytics = false, reportsPath }: { analytics?: 
     error,
     refresh,
   } = useResource<Awaited<ReturnType<typeof adminDashboard>>>("/api/admin/analytics" + query(filters));
+  const internals = d?.internals ?? [];
+  const points = internalPoints(internals, true);
+  const internalAverage = meanOf(
+    internals.map((course) => normalized(course.internal, course.internalMaximum)),
+  );
+  const attendanceAverage = meanOf(internals.map((course) => course.attendancePercent));
   return (
     <>
       <Heading
         kicker="INSTITUTION / ACADEMIC OPERATIONS"
         title={analytics ? "Class analytics" : "Administration overview"}
-        description="Live academic records, verification activity and class performance."
+        description="Internal marks, attendance and live academic records across classes."
       >
         <Link className="btn btn-secondary" href={reportsPath}>
           <Layers size={15} /> Reports
@@ -307,113 +392,154 @@ export function AdminOverview({ analytics = false, reportsPath }: { analytics?: 
           <Stats
             items={[
               ["Students", d.students, `${d.activeStudents} active accounts`],
-              ["Active semesters", d.activeSemesters, `${d.totalClasses} classes`],
-              ["Submissions", d.submitted + d.verified, `${d.submitted} awaiting verification`],
-              ["Class average", pct(d.classAverage), "Submitted and verified scores"],
+              ["Reported subjects", d.internals.length, `${d.totalSubjects} active subjects`],
+              ["Internal average", pct(internalAverage), "Class means · percent of maximum"],
+              ["Attendance", pct(attendanceAverage), "Mean across reported classes"],
             ]}
           />
           <div className="grid2">
             <ChartCard
-              title="Subject performance"
-              caption="Marks normalized across assessment maxima"
-              data={d.subjects}
+              title="Internal marks and attendance"
+              caption="Class means · percent of each maximum"
+              data={points}
               series={[
-                { key: "average", label: "Mean" },
-                { key: "median", label: "Median" },
+                { key: "internal", label: "Internal total" },
+                { key: "attendance", label: "Attendance" },
               ]}
               ceiling={100}
             />
             <ChartCard
-              title="Examination comparison"
-              caption="Class means by assessment category"
-              data={d.subjects}
+              title="Series assessments"
+              caption="Internal 1 and Internal 2 class means · percent"
+              data={points}
               series={[
-                { key: "series1", label: "Series 1" },
-                { key: "series2", label: "Series 2" },
-                { key: "ese", label: "ESE" },
+                { key: "internal1", label: "Internal 1" },
+                { key: "internal2", label: "Internal 2" },
               ]}
               ceiling={100}
             />
           </div>
-          <Stats
-            items={[
-              ["Active subjects", d.totalSubjects, `${d.expected} expected entries`],
-              ["Verified marks", d.verified, `${d.pending} outstanding entries`],
-              ["Pass percentage", pct(d.passPercentage), "Complete subject results only"],
-              ["Active backlogs", d.backlogs, `${d.passed} passed subject records`],
-            ]}
-          />
-          <div className="grid2">
-            <ChartCard
-              title="Submission completion"
-              caption="All expected examination records"
-              data={d.completion}
-              series={[{ key: "count", label: "Entries" }]}
-            />
-            <ChartCard
-              title="Marks distribution"
-              caption="Percentage bands for scored submissions"
-              data={d.distribution}
-              series={[{ key: "count", label: "Entries" }]}
-            />
-          </div>
-          <div className="grid2">
-            <ChartCard
-              title="Semester trends"
-              caption="Average normalized score by academic term"
-              data={d.progress}
-              series={[{ key: "average", label: "Average" }]}
-              line
-              ceiling={100}
-            />
-            <section className="panel">
-              <div className="panel-title">
-                <Activity size={18} />
-                <h2>Recent administrative activity</h2>
+          <section className="panel">
+            <div className="panel-title">
+              <ClipboardList size={17} />
+              <h2>Internal marks and attendance</h2>
+            </div>
+            <p className="panel-sub">
+              Marks stay on the maximum printed on the college sheet. Internal 1 and Internal 2 are
+              shown only when the source reports a series split; the semester examination stays
+              pending until a verified ESE mark exists.
+            </p>
+            <InternalTable courses={d.internals} scope="staff" />
+          </section>
+          {d.submitted + d.verified > 0 && (
+            <>
+              <Stats
+                items={[
+                  ["Submissions", d.submitted + d.verified, `${d.submitted} awaiting verification`],
+                  ["Class average", pct(d.classAverage), "Submitted and verified scores"],
+                  ["Active subjects", d.totalSubjects, `${d.expected} expected entries`],
+                  ["Active backlogs", d.backlogs, `${d.passed} passed subject records`],
+                ]}
+              />
+              <div className="grid2">
+                <ChartCard
+                  title="Subject performance"
+                  caption="Marks normalized across assessment maxima"
+                  data={d.subjects}
+                  series={[
+                    { key: "average", label: "Mean" },
+                    { key: "median", label: "Median" },
+                  ]}
+                  ceiling={100}
+                />
+                <ChartCard
+                  title="Examination comparison"
+                  caption="Class means by assessment category"
+                  data={d.subjects}
+                  series={[
+                    { key: "series1", label: "Series 1" },
+                    { key: "series2", label: "Series 2" },
+                    { key: "ese", label: "ESE" },
+                  ]}
+                  ceiling={100}
+                />
               </div>
-              {d.recent.map((r) => (
+              <div className="grid2">
+                <ChartCard
+                  title="Submission completion"
+                  caption="All expected examination records"
+                  data={d.completion}
+                  series={[{ key: "count", label: "Entries" }]}
+                />
+                <ChartCard
+                  title="Marks distribution"
+                  caption="Percentage bands for scored submissions"
+                  data={d.distribution}
+                  series={[{ key: "count", label: "Entries" }]}
+                />
+              </div>
+              <div className="grid2">
+                <ChartCard
+                  title="Semester trends"
+                  caption="Average normalized score by academic term"
+                  data={d.progress}
+                  series={[{ key: "average", label: "Average" }]}
+                  line
+                  ceiling={100}
+                />
+                <section className="panel">
+                  <h2>Subject detail</h2>
+                  <div className="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          {[
+                            "Subject",
+                            "Lowest %",
+                            "Highest %",
+                            "Median %",
+                            "Change (pp)",
+                            "Failure %",
+                            "Missing",
+                          ].map((t) => (
+                            <th key={t}>{t}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {d.subjects.map((s, i) => (
+                          <tr key={i}>
+                            {["subject", "lowest", "highest", "median", "improvement", "failure", "missing"].map(
+                              (k) => (
+                                <td key={k}>{s[k] ?? "—"}</td>
+                              ),
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              </div>
+            </>
+          )}
+          <section className="panel">
+            <div className="panel-title">
+              <Activity size={18} />
+              <h2>Recent administrative activity</h2>
+            </div>
+            {d.recent.length ? (
+              d.recent.map((r) => (
                 <div className="list-item" key={String(r._id)}>
                   <span>
                     {human(r.action)} · {r.entityType}
                   </span>
                   <small>{dateLabel(r.createdAt)}</small>
                 </div>
-              ))}
-            </section>
-          </div>
-          <section className="panel">
-            <h2>Subject detail</h2>
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    {[
-                      "Subject",
-                      "Lowest %",
-                      "Highest %",
-                      "Median %",
-                      "Change (pp)",
-                      "Failure %",
-                      "Missing",
-                    ].map((t) => (
-                      <th key={t}>{t}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {d.subjects.map((s, i) => (
-                    <tr key={i}>
-                      {["subject", "lowest", "highest", "median", "improvement", "failure", "missing"].map(
-                        (k) => (
-                          <td key={k}>{s[k] ?? "—"}</td>
-                        ),
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {!d.subjects.length && <Empty title="No enrolled subjects" />}
+              ))
+            ) : (
+              <Empty title="No administrative activity yet" />
+            )}
           </section>
         </div>
       )}

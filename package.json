@@ -11,6 +11,7 @@
     "bootstrap:admin": "tsx scripts/bootstrap-admin.ts",
     "import:cohort": "tsx scripts/import-cohort.ts",
     "import:assessments": "tsx scripts/import-assessments.ts",
+    "configure:ktu-s1": "tsx scripts/configure-ktu-s1.ts",
     "seed:demo": "tsx scripts/seed-demo.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",

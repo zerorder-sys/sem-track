@@ -61,18 +61,42 @@ const fileInput = z.strictObject({
 });
 type InputSheet = z.infer<typeof sheetInput>;
 export type AssessmentRow = Omit<z.infer<typeof rowInput>, "rosterName"> & { studentId: Types.ObjectId };
-type AssessmentSheet = Omit<InputSheet, "rows"> & {
+export type AssessmentSheet = Omit<InputSheet, "rows"> & {
   classId: Types.ObjectId;
   semesterId: Types.ObjectId;
   className: string;
   term: string;
   rows: AssessmentRow[];
 };
-export type StudentSheet = Omit<AssessmentSheet, "key" | "semesterId" | "classId" | "statistics">;
+export type StudentSheet = Omit<AssessmentSheet, "key" | "statistics">;
 type SheetOption = Pick<AssessmentSheet, "className" | "term" | "courseCode" | "courseName"> & { _id: Types.ObjectId };
 async function collection() {
   const mongo = await connect();
   return mongo.connection.db!.collection<AssessmentSheet>("assessmentSheets");
+}
+export async function assessmentSheetsForClasses(
+  classIds: Types.ObjectId[],
+  semesterId?: string,
+  courseCode?: string,
+) {
+  if (!classIds.length) return [];
+  return (await collection())
+    .find({
+      classId: { $in: classIds },
+      ...(semesterId ? { semesterId: new Types.ObjectId(semesterId) } : {}),
+      ...(courseCode ? { courseCode } : {}),
+    })
+    .sort({ semesterId: 1, courseCode: 1 })
+    .toArray();
+}
+export async function assessmentSheetsForScopes(
+  scopes: { classId: Types.ObjectId; semesterId: Types.ObjectId }[],
+) {
+  if (!scopes.length) return [];
+  const unique = [...new Map(scopes.map((s) => [`${s.classId}:${s.semesterId}`, s])).values()];
+  return (await collection())
+    .find({ $or: unique.map((s) => ({ classId: s.classId, semesterId: s.semesterId })) })
+    .toArray();
 }
 const normalized = (name: string) => name.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
@@ -176,8 +200,9 @@ export async function studentAssessmentSheets(actor: Actor) {
   // Project the matching row in MongoDB: a student's result never contains the class roster.
   return (await collection()).find<StudentSheet & { _id: Types.ObjectId }>(
     { courseCode: { $type: "string" }, "rows.studentId": studentId },
-    { projection: { className: 1, term: 1, source: 1, courseCode: 1, courseName: 1, ltpCredits: 1,
-      maximum: 1, activities: 1, summaryMaxima: 1, rows: { $elemMatch: { studentId } } } },
+    { projection: { className: 1, term: 1, classId: 1, semesterId: 1, source: 1, courseCode: 1,
+      courseName: 1, ltpCredits: 1, maximum: 1, activities: 1, summaryMaxima: 1,
+      rows: { $elemMatch: { studentId } } } },
   ).sort({ semesterId: 1, courseCode: 1 }).toArray();
 }
 

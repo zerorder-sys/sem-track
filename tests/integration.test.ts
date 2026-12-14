@@ -36,6 +36,7 @@ import { provisionCohort, issueCodes } from "@/services/cohort";
 import { seedDemo } from "@/services/demo";
 import { createStaff, editStaff, staffAction } from "@/services/staff";
 import { importAssessmentSheets, staffAssessmentSheets, studentAssessmentSheets } from "@/services/assessment-sheets";
+import { staffInternalCourses, studentInternalCourses } from "@/services/internal-analytics";
 import { assessmentFixture } from "./assessment-fixture";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -289,6 +290,41 @@ describe.sequential("replica-set workflows", () => {
     expect(own[0].rows[0]).toMatchObject({ studentId: user._id, roll: 9, total: 12.5 });
     expect(await studentAssessmentSheets(student)).toEqual([]);
     await expect(staffAssessmentSheets(active)).rejects.toMatchObject({ status: 403 });
+  });
+  it("derives internal and attendance analytics from imported sheets", async () => {
+    const user = await User.findOne({ username: "import.three" }).orFail();
+    const owner = (await liveActor(String(user._id), user.sessionVersion))!;
+    const internals = await studentInternalCourses(owner);
+    expect(internals).toHaveLength(1);
+    expect(internals[0]).toMatchObject({
+      courseCode: "FIX201",
+      credits: null,
+      internal: 12.5,
+      internalMaximum: 40,
+      inferredMaximum: false,
+      internal1: null,
+      internal2: null,
+      attendancePercent: 87.5,
+      attended: 7,
+      held: 8,
+      students: 0,
+      semesterStatus: "PENDING",
+    });
+    const staff = await staffInternalCourses(
+      [new mongoose.Types.ObjectId(keys.classId)],
+      keys.currentSemesterId,
+      { subjectCode: "FIX201" },
+    );
+    expect(staff).toHaveLength(1);
+    expect(staff[0]).toMatchObject({
+      courseCode: "FIX201",
+      internal: 12.5,
+      attendancePercent: 87.5,
+      students: 1,
+      highest: 12.5,
+      lowest: 12.5,
+      semesterStatus: "PENDING",
+    });
   });
   it("uses null for a blank draft and rejects invalid, stale and cross-account writes", async () => {
     const exam = await Examination.findOne({ examinationType: "SERIES_1" }).orFail();

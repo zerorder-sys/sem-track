@@ -2,16 +2,65 @@ import { AuditLog, Semester, Subject, User } from "@/models";
 import { check } from "@/lib/errors";
 import type { Actor } from "@/types/session";
 import type { Filters } from "@/lib/validation";
+import type { InternalCourse, MarkRow } from "@/types/academic";
 import { average, backlogList, cgpa, summarize, termHistory } from "@/lib/summary";
 import { anonymousComparison, classScope, ledger, studentSemesters } from "./ledger";
+import { blankInternalCourse, staffInternalCourses, studentInternalCourses } from "./internal-analytics";
 import { notices } from "./notices";
 
+const round = (value: number) => Math.round(value * 100) / 100;
+const mean = (values: number[]) =>
+  values.length ? round(values.reduce((total, value) => total + value, 0) / values.length) : null;
+
+function mergeInternalCourses(
+  references: { code: string; name: string; credits: number; semesterId: string; term: string }[],
+  reported: InternalCourse[],
+) {
+  const byKey = new Map(reported.map((course) => [`${course.semesterId}:${course.courseCode}`, course]));
+  const merged = references.map(
+    (course) =>
+      byKey.get(`${course.semesterId}:${course.code}`) ?? blankInternalCourse(course),
+  );
+  const seen = new Set(merged.map((course) => `${course.semesterId}:${course.courseCode}`));
+  for (const course of reported) {
+    const key = `${course.semesterId}:${course.courseCode}`;
+    if (!seen.has(key)) {
+      merged.push(course);
+      seen.add(key);
+    }
+  }
+  return merged.sort((a, b) =>
+    `${a.term}:${a.courseCode}`.localeCompare(`${b.term}:${b.courseCode}`),
+  );
+}
+
+function semesterFields(course: InternalCourse, rows: MarkRow[]): InternalCourse {
+  const examinations = rows.filter(
+    (row) =>
+      row.code === course.courseCode &&
+      row.semesterId === course.semesterId &&
+      row.examinationType === "ESE" &&
+      row.attemptNumber === 1,
+  );
+  const scored = examinations.filter(
+    (row) =>
+      row.marksObtained !== null && ["SUBMITTED", "VERIFIED"].includes(row.submissionStatus),
+  );
+  return {
+    ...course,
+    semesterStatus: scored.length ? "DECLARED" : "PENDING",
+    semesterMarks: scored.length ? mean(scored.map((row) => row.marksObtained!)) : null,
+    semesterMaximum: examinations[0]?.maximumMarks ?? course.semesterMaximum,
+  };
+}
+
 export async function studentDashboard(actor: Actor, f: Filters) {
-  const [all, semesters, messages, goal] = await Promise.all([
+  const [all, semesters, messages, goal, internalCourses] = await Promise.all([
     ledger(actor, { ...f, semesterId: undefined }),
     studentSemesters(actor),
     notices(actor, { page: 1, limit: 3 }, true),
     User.findById(actor.id).select("goal").lean(),
+    studentInternalCourses(actor),
   ]);
   const semesterId = f.semesterId ?? actor.currentSemesterId;
   if (semesterId)
@@ -32,11 +81,22 @@ export async function studentDashboard(actor: Actor, f: Filters) {
   const progress = [...Map.groupBy(all.rows, (r) => r.semester)]
     .map(([name, rows]) => ({ name, average: average(rows) }))
     .sort((a, b) => a.name.localeCompare(b.name));
+  const internals = mergeInternalCourses(
+    courses.map((course) => ({
+      code: course.policy.subjectCode,
+      name: course.policy.subjectName,
+      credits: course.policy.credits,
+      semesterId: course.semesterId,
+      term: course.semester,
+    })),
+    internalCourses.filter((course) => course.semesterId === semesterId),
+  ).map((course) => semesterFields(course, rows));
   return {
     ...summary,
     subjects,
     history,
     progress,
+    internals,
     cgpa: cgpa(all.courses),
     sgpa: history.find((s) => s.id === semesterId)?.gpa ?? null,
     semesters,
@@ -71,6 +131,26 @@ export async function adminDashboard(actor: Actor, f: Filters) {
       f.subjectId ||
       f.studentId
     );
+  const subject = f.subjectId ? await Subject.findById(f.subjectId).select("code").lean() : null;
+  const reported = await staffInternalCourses(ids, f.semesterId, {
+    subjectCode: subject?.code,
+    studentId: f.studentId,
+  });
+  const references = [...Map.groupBy(data.courses, (c) => `${c.semesterId}:${c.policy.subjectCode}`)].map(
+    ([, group]) => {
+      const course = group[0];
+      return {
+        code: course.policy.subjectCode,
+        name: course.policy.subjectName,
+        credits: course.policy.credits,
+        semesterId: course.semesterId,
+        term: course.semester,
+      };
+    },
+  );
+  const internals = mergeInternalCourses(references, reported).map((course) =>
+    semesterFields(course, data.rows),
+  );
   const users: Record<string, unknown> = { role: "STUDENT", classId: { $in: ids } };
   if (f.studentId) users._id = f.studentId;
   if (f.semesterId || f.subjectId || f.examinationId)
@@ -104,6 +184,7 @@ export async function adminDashboard(actor: Actor, f: Filters) {
     activeSemesters,
     totalSubjects,
     totalClasses: classes.length,
+    internals,
     recent,
   };
 }

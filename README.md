@@ -96,11 +96,35 @@ on first login. The command preserves existing accounts and refuses to overwrite
 
 For the initially provisioned roster, configure the appropriate curriculum **before** assigning subjects. No verified KTU scheme is shipped.
 
+### KTU Semester 1 subjects
+
+The reviewed KTU 2024 S1 CSE (Cyber Security) course set is available as a repeatable configuration:
+
+```sh
+npm run configure:ktu-s1
+npm run configure:ktu-s1 -- --apply
+```
+
+The preview and apply commands accept `--department=CSE-CS`, `--batch="2026–2030"`,
+`--class="Cyber Security"` and `--semester=1`. The script creates or updates the five
+subjects, assigns each offering to the class and creates its examinations. Assessment
+components follow the maxima printed on the college sheets: Internal 1 and Internal 2
+at 40 raw marks each, assignments as a grouped 15-point component (100, 15 or 30 raw
+marks depending on the course), attendance at 5, and the end-semester examination at 60.
+Courses whose sheets report only an internal total use one 40-mark internal component
+instead of inventing a series split.
+
+The script does not verify the curriculum scheme, grading scale or KTU pass rules. The
+existing scheme stays unverified, and the semester examination stays pending until a
+verified ESE mark is entered.
+
 ### College internal marks
 
 **Internal marks** shows the attendance, activity scores and totals printed on imported college sheets.
 Staff can select a class sheet. Students see only their own rows on sheets with an identified course.
 These records do not generate university grades or change the editable examination ledger.
+The dashboard and analytics views summarize Internal 1, Internal 2, the printed internal total
+and attendance from the same sheets; they do not infer a series split when the sheet has none.
 
 To import a prepared private assessment JSON file, run `npm run import:assessments -- <file>` to
 preview the roster matches, then append `--apply` to commit. Matching uses names within the specified

@@ -1610,6 +1610,16 @@ textarea::placeholder {
   font-size: 11px;
   padding: 6px 9px;
 }
+.internal-subject {
+  display: grid;
+  gap: 2px;
+  min-width: 190px;
+}
+.internal-subject small,
+.table-wrap td.num small {
+  color: var(--muted);
+  font-size: 11px;
+}
 .pagination {
   display: flex;
   align-items: center;
